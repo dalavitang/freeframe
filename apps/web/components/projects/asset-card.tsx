@@ -1,21 +1,19 @@
 'use client'
 
+import { assetDisplayName } from '@/lib/file-kinds'
 import * as React from 'react'
-import { Film, Music, Image as ImageIcon, Images, MoreHorizontal, Check } from 'lucide-react'
+import { MoreHorizontal, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useFormatters } from '@/hooks/use-formatters'
-import type { Asset, AssetType, DownloadOption, User } from '@/types'
+import type { Asset, DownloadOption, User, VerdictSummary } from '@/types'
+import { AssetTypeIcon } from '@/components/shared/file-type-icon'
 import { ContextMenuArea, DotsMenu } from '@/components/shared/item-menu'
+import { DurationBadge, VersionCountBadge } from '@/components/shared/asset-thumbnail-badges'
 import { CommentCountBadge } from '@/components/shared/comment-count-badge'
+import { VerdictBadge } from '@/components/review/verdict-badge'
+import { verdictTone } from '@/lib/verdicts'
 import { AssetMenuItems } from './menus/asset-menu'
 import type { AspectRatio, ThumbnailScale, TitleLines } from '@/stores/view-store'
-
-const assetTypeIcons: Record<AssetType, React.ElementType> = {
-  video: Film,
-  audio: Music,
-  image: ImageIcon,
-  image_carousel: Images,
-}
 
 const aspectMap = {
   landscape: 'aspect-[16/10]',
@@ -31,6 +29,8 @@ interface AssetCardProps {
   authorName?: string
   thumbnailUrl?: string | null
   commentCount?: number
+  /** Verdicts on the latest version; nothing shows while there are none. */
+  verdictSummary?: VerdictSummary | null
   duration?: number | null
   selected?: boolean
   onSelect?: (e: React.MouseEvent) => void
@@ -56,17 +56,6 @@ interface AssetCardProps {
   className?: string
 }
 
-function formatDuration(seconds: number): string {
-  const m = Math.floor(seconds / 60)
-  const s = Math.floor(seconds % 60)
-  if (m >= 60) {
-    const h = Math.floor(m / 60)
-    const rm = m % 60
-    return `${h}:${String(rm).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-  }
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-}
-
 export function AssetCard({
   asset,
   projectId,
@@ -75,6 +64,7 @@ export function AssetCard({
   authorName,
   thumbnailUrl,
   commentCount,
+  verdictSummary,
   duration,
   selected = false,
   onSelect,
@@ -95,7 +85,6 @@ export function AssetCard({
   className,
 }: AssetCardProps) {
   const { formatRelativeTime, formatBytes } = useFormatters()
-  const TypeIcon = assetTypeIcons[asset.asset_type]
   const lineClamp = titleLines === '1' ? 'line-clamp-1' : titleLines === '2' ? 'line-clamp-2' : 'line-clamp-3'
   const [imgError, setImgError] = React.useState(false)
 
@@ -144,7 +133,7 @@ export function AssetCard({
         ) : (
           <div className="flex items-center justify-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-bg-hover text-text-secondary">
-              <TypeIcon className="h-7 w-7" />
+              <AssetTypeIcon asset={asset} className="h-7 w-7" />
             </div>
           </div>
         )}
@@ -156,7 +145,7 @@ export function AssetCard({
             className={cn(
               'absolute top-2 left-2 h-5 w-5 rounded flex items-center justify-center transition-all',
               selected
-                ? 'bg-accent text-white'
+                ? 'bg-accent text-accent-foreground'
                 : 'bg-black/40 text-white/60 [@media(hover:hover)]:text-transparent [@media(hover:hover)]:group-hover:text-white/60 backdrop-blur-sm',
             )}
           >
@@ -164,15 +153,32 @@ export function AssetCard({
           </button>
         )}
 
-        {/* Duration badge — bottom-right (for video/audio) */}
-        {duration != null && duration > 0 && (
-          <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-2xs font-medium text-white tabular-nums backdrop-blur-sm">
-            {formatDuration(duration)}
-          </span>
-        )}
+        {/* Version chip: the latest version's number, top-left from v2 on, shifted
+            right of the selection checkbox, which owns the corner. */}
+        <VersionCountBadge
+          count={versionCount}
+          title={`Version ${versionCount}`}
+          className={onSelect ? 'left-9' : undefined}
+        />
+
+        {/* Duration badge — bottom-right (for video/audio), as in a share link's grid */}
+        <DurationBadge seconds={duration} />
 
         {/* Comment count badge — bottom-left, as in a share link's grid */}
         <CommentCountBadge count={commentCount} />
+
+        {/* Verdict badge — top-right, the one free corner. Its own pill, because
+            coloured text needs a backing on a thumbnail, and only when there is
+            a verdict: the API sends zeros, not null, so an unguarded pill would
+            be an empty blur on most cards. */}
+        {verdictSummary && verdictTone(verdictSummary) && (
+          <div
+            data-testid="card-verdict"
+            className="absolute top-2 right-2 flex items-center bg-bg-primary/80 backdrop-blur-sm rounded-md px-1.5 py-0.5"
+          >
+            <VerdictBadge summary={verdictSummary} />
+          </div>
+        )}
       </div>
 
       {/* Info section */}
@@ -181,7 +187,7 @@ export function AssetCard({
           {/* Title + context menu */}
           <div className="flex items-start justify-between gap-1">
             <p className={cn('text-sm font-medium text-text-primary leading-tight', lineClamp)}>
-              {asset.name}
+              {assetDisplayName(asset)}
             </p>
             <DotsMenu items={menuItems}>
               <button

@@ -39,6 +39,13 @@ interface VideoPlayerProps {
   className?: string;
   /** Pre-fetched stream URL (for share mode — skips authenticated API call) */
   initialStreamUrl?: string | null;
+  /**
+   * Extra controls for the transport bar, left of the quality selector: the
+   * review page puts the Thumbnail menu here (#703), next to the playhead it
+   * reads. Hidden in fullscreen, where a menu that portals to the document
+   * body would open behind the fullscreen element.
+   */
+  transportExtra?: (opts: { compact: boolean }) => React.ReactNode;
 }
 
 // ─── Video frame constraint ──────────────────────────────────────────────────
@@ -132,6 +139,7 @@ export function VideoPlayer({
   overlay,
   className,
   initialStreamUrl,
+  transportExtra,
 }: VideoPlayerProps) {
   const t = useTranslations("players");
   const containerRef = useRef<HTMLDivElement>(null);
@@ -357,6 +365,14 @@ export function VideoPlayer({
   }, [currentTime, setPlayheadTime]);
 
   // Keyboard shortcuts
+  //
+  // The arrow keys read the time through a ref, not from the effect's scope:
+  // the display now updates once per presented frame, and `currentTime` in
+  // the dependency list rebound the window listener on every one of them.
+  const currentTimeRef = useRef(currentTime);
+  useEffect(() => {
+    currentTimeRef.current = currentTime;
+  }, [currentTime]);
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
@@ -366,6 +382,9 @@ export function VideoPlayer({
       ) {
         return;
       }
+      // Keys pressed in an open menu or dialog are theirs: Right and Left open
+      // and close a submenu, Space picks an item, letters jump to one.
+      if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="menu"]')) return;
 
       // Shuttle keys: each press of J or L is one step faster in that
       // direction, so a held key's auto-repeat is ignored, and so is a
@@ -379,11 +398,11 @@ export function VideoPlayer({
           break;
         case "ArrowLeft":
           e.preventDefault();
-          seek(currentTime - 5);
+          seek(currentTimeRef.current - 5);
           break;
         case "ArrowRight":
           e.preventDefault();
-          seek(currentTime + 5);
+          seek(currentTimeRef.current + 5);
           break;
         case "KeyJ":
           if (shuttleKey) {
@@ -404,7 +423,7 @@ export function VideoPlayer({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [togglePlay, shuttleForward, shuttleReverse, setActiveAnnotation, seek, currentTime, isDrawingMode]);
+  }, [togglePlay, shuttleForward, shuttleReverse, setActiveAnnotation, seek, isDrawingMode]);
 
   const handleContainerClick = useCallback(() => {
     if (swallowStageClickRef.current) {
@@ -658,8 +677,9 @@ export function VideoPlayer({
           )}
         </div>
 
-        {/* Right: Quality, Fullscreen */}
+        {/* Right: extra controls, Quality, Fullscreen */}
         <div className="flex items-center gap-2">
+          {transportExtra && !isFullscreen && transportExtra({ compact })}
           {compact && (
             <div className="relative" ref={overflowRef}>
               <button

@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import re
@@ -109,6 +110,13 @@ def _build_s3_client(config=None):
     # config to keep the baseline authoritative (a caller can still add
     # non-conflicting options like the startup timeouts).
     config = config.merge(baseline) if config is not None else baseline
+    # botocore 1.44 made "standard" the default retry mode. It gives up after three
+    # tries and about a tenth of a second, so a store that restarts for one second
+    # fails every call it receives. "legacy" keeps five tries with seconds of backoff.
+    # Merged after the baseline and on top of the caller's own dict: Config.merge
+    # replaces `retries` whole, so setting it in either baseline config would drop
+    # each caller's total_max_attempts (CreateMultipartUpload must be sent once).
+    config = config.merge(Config(retries={**(config.retries or {}), "mode": "legacy"}))
     kwargs["config"] = config
     return boto3.client("s3", **kwargs)
 
@@ -180,6 +188,91 @@ def _get_presign_client():
     else:
         kwargs["config"] = _SIGV4_CONFIG
     return boto3.client("s3", **kwargs)
+
+#: The statement every release from v1.0.0 to v1.9.x wrote on a non-AWS bucket.
+_OLD_PUBLIC_SID = "PublicReadProcessed"
+
+
+def _is_old_public_statement(statement) -> bool:
+    """Whether this is exactly the statement FreeFrame used to write.
+
+    Stores hand a policy back in their own shape (MinIO and Silo turn the
+    principal into `{"AWS": ["*"]}` and the action and resource into lists), so
+    both shapes match. Anything else about it being different, a condition
+    included, means someone edited it or wrote their own, and it is left alone.
+    """
+    def is_only(value, expected) -> bool:
+        return value == expected or value == [expected]
+
+    if not isinstance(statement, dict):
+        return False
+    principal = statement.get("Principal")
+    if isinstance(principal, dict) and set(principal) == {"AWS"}:
+        principal = principal["AWS"]
+    return (
+        set(statement) == {"Sid", "Effect", "Principal", "Action", "Resource"}
+        and statement["Sid"] == _OLD_PUBLIC_SID
+        and statement["Effect"] == "Allow"
+        and is_only(principal, "*")
+        and is_only(statement["Action"], "s3:GetObject")
+        and is_only(statement["Resource"], f"arn:aws:s3:::{settings.s3_bucket}/processed/*")
+    )
+
+
+def _remove_old_public_policy(s3) -> None:
+    """Take back the public-read policy on processed/* that older releases set.
+
+    It let HLS sub-playlists and segments be fetched without presigned URLs. The
+    HLS proxy (routers/hls_proxy.py) has long made it unnecessary, and it made
+    every processed object readable by anyone who had seen its key, after the
+    share link that gave it out was revoked too. v1.10.0 stopped writing it, but
+    a bucket that already had it kept it, so it is removed here.
+
+    Only that statement goes; a policy an operator set stays. Never fatal: a
+    store without policies, or a key that may not touch them, starts as before.
+    """
+    try:
+        policy = json.loads(s3.get_bucket_policy(Bucket=settings.s3_bucket)["Policy"])
+    except ClientError as e:
+        # No policy, no such API on this store, or not this key's business. None
+        # of them is worth a warning on every start: a key that may not read the
+        # policy could not have written it.
+        logger.info("Not checking the bucket policy on %r: %s", settings.s3_bucket, e)
+        return
+    except (ValueError, TypeError):
+        return
+    if not isinstance(policy, dict):
+        return
+
+    statements = policy.get("Statement")
+    if isinstance(statements, dict):
+        statements = [statements]
+    if not isinstance(statements, list):
+        return
+    kept = [st for st in statements if not _is_old_public_statement(st)]
+    if len(kept) == len(statements):
+        return
+
+    try:
+        if kept:
+            s3.put_bucket_policy(
+                Bucket=settings.s3_bucket, Policy=json.dumps({**policy, "Statement": kept}))
+        else:
+            s3.delete_bucket_policy(Bucket=settings.s3_bucket)
+    except ClientError as e:
+        logger.warning(
+            "The bucket policy on %r still has the statement %r that an older FreeFrame release "
+            "wrote, and it could not be removed (%s). Anyone with the URL of an object under "
+            "processed/ can read it without signing in. Remove the statement by hand.",
+            settings.s3_bucket, _OLD_PUBLIC_SID, e,
+        )
+        return
+    logger.warning(
+        "Removed the statement %r, which an older FreeFrame release wrote, from the bucket policy "
+        "on %r. It let anyone with the URL of an object under processed/ read it without signing in.",
+        _OLD_PUBLIC_SID, settings.s3_bucket,
+    )
+
 
 def ensure_bucket_exists():
     """Create the S3 bucket if it does not exist (+ configure CORS/policy on non-AWS).
@@ -286,14 +379,7 @@ def ensure_bucket_exists():
                 settings.s3_bucket, e,
             )
 
-        # NOTE: a public-read bucket policy on processed/* used to be set
-        # here so HLS sub-playlists and .ts segments could be fetched
-        # without presigned URLs. The HLS proxy in routers/hls_proxy.py
-        # already rewrites .ts URLs to presigned S3 URLs, so the public
-        # policy was dead weight and leaked any processed object to anyone
-        # who guessed a key (UUIDs aren't secret — share-link presigned
-        # GETs expose them). Removed for defense-in-depth; the bucket can
-        # stay fully private.
+        _remove_old_public_policy(s3)
 
 
 def run_startup_bucket_setup(attempts: int = 5, base_delay: float = 3.0, _sleep=time.sleep) -> None:
@@ -616,7 +702,12 @@ def generate_presigned_put_url(s3_key: str, content_type: str | None = None, exp
     return s3.generate_presigned_url("put_object", Params=params, ExpiresIn=expires_in)
 
 
-def generate_presigned_get_url(s3_key: str, expires_in: int = 3600, download_filename: str | None = None) -> str:
+def generate_presigned_get_url(
+    s3_key: str,
+    expires_in: int = 3600,
+    download_filename: str | None = None,
+    response_content_type: str | None = None,
+) -> str:
     """Generate a presigned GET URL for an object.
 
     Args:
@@ -624,11 +715,17 @@ def generate_presigned_get_url(s3_key: str, expires_in: int = 3600, download_fil
         expires_in: URL expiry in seconds.
         download_filename: If set, adds Content-Disposition: attachment header
                           so the browser downloads with this filename.
+        response_content_type: If set, signs this as the Content-Type the
+                          store answers with, whatever type the object was
+                          stored under. A store cannot drop or change a
+                          signed override.
     """
     s3 = _get_presign_client()
     params: dict = {"Bucket": settings.s3_bucket, "Key": s3_key}
     if download_filename:
         params["ResponseContentDisposition"] = build_content_disposition(download_filename)
+    if response_content_type:
+        params["ResponseContentType"] = response_content_type
     return s3.generate_presigned_url(
         "get_object",
         Params=params,

@@ -99,7 +99,10 @@
     "approval": "{actor} updated approval on {asset}",
     "dueSoon": "{asset} is due soon",
     "newNotification": "New notification",
-    "guestActor": "{name} (guest)"
+    "guestActor": "{name} (guest)",
+    "approvalApproved": "{actor} approved {asset}",
+    "approvalChangesRequested": "{actor} asked for changes on {asset}",
+    "approvalRejected": "{actor} rejected {asset}"
   },
   "uploads": {
     "title": "Uploads",
@@ -506,7 +509,11 @@
     "newShareLink": "New Share Link",
     "searchShareLinks": "Search {count} Share Links",
     "noMatchingShareLinks": "No matching share links",
-    "noShareLinksYet": "No share links yet"
+    "noShareLinksYet": "No share links yet",
+    "passphraseSetPlaceholder": "Password set. Type a new one to replace it",
+    "passwordSetPlaceholder": "Type a new passphrase to replace it",
+    "allowApprovals": "Allow approvals",
+    "allowViewerApprovals": "Let viewers approve, ask for changes or reject"
   },
   "sort": {
     "sortedBy": "Sorted by",
@@ -603,7 +610,7 @@
       "somethingWentWrong": "Something went wrong. Please try again.",
       "successTitle": "Admin account created",
       "successDescription": "Redirecting you to login…",
-      "welcomeTitle": "Welcome to FreeFrame",
+      "welcomeTitle": "Welcome to {orgName}",
       "welcomeDescription": "Create the super admin account to get started. This can only be done once.",
       "nameLabel": "Full name",
       "namePlaceholder": "Alex Johnson",
@@ -763,7 +770,11 @@
     "fitToScreen": "Fit to screen",
     "moreControls": "More controls",
     "speed": "Speed",
-    "qualityNamed": "Quality {quality}"
+    "qualityNamed": "Quality {quality}",
+    "previousFrame": "Previous frame",
+    "nextFrame": "Next frame",
+    "previousFrameHint": "Previous frame (Left arrow)",
+    "nextFrameHint": "Next frame (Right arrow)"
   },
   "versionSwitcher": {
     "version": "Version:",
@@ -773,7 +784,10 @@
       "ready": "Ready",
       "failed": "Failed"
     },
-    "statusTitle": "v{version} — {status}"
+    "statusTitle": "v{version} — {status}",
+    "current": "Current",
+    "setAsCurrent": "Set as current version",
+    "deleteVersion": "Delete version"
   },
   "shareDialog": {
     "share": "Share",
@@ -810,7 +824,7 @@
   },
   "fpsPrompt": {
     "title": "Frame rate needed",
-    "description": "This video was uploaded before FreeFrame started capturing frame rates automatically, so its fps isn't on file. Pick the video's original frame rate so exported markers land on the correct frames. (Newly uploaded videos won't ask this.)",
+    "description": "This video was uploaded before frame rates were captured automatically, so its fps isn't on file. Pick the video's original frame rate so exported markers land on the correct frames. (Newly uploaded videos won't ask this.)",
     "export": "Export"
   },
   "compare": {
@@ -867,7 +881,9 @@
     "keywords": "Keywords",
     "secureShareLink": "Secure Share Link",
     "privateLinkSignIn": "This link is private. Please sign in to view the shared content.",
-    "signInToContinue": "Sign in to continue"
+    "signInToContinue": "Sign in to continue",
+    "linkCheckFailedTitle": "Please try again",
+    "linkCheckFailedDesc": "This link could not be checked right now. Refresh the page in a moment."
   },
   "shareFolder": {
     "download": "Download",
@@ -907,7 +923,9 @@
     "name": "Name",
     "size": "Size",
     "date": "Date",
-    "loadMore": "Load more"
+    "loadMore": "Load more",
+    "giveVerdict": "Give your verdict",
+    "giveVerdictDesc": "Enter your name and email so the team knows who this verdict is from."
   },
   "upload": {
     "dragPrompt": "Drag files and folders to upload.",
@@ -956,7 +974,9 @@
     "firstProjectHint": "Organize and review your media assets",
     "noAssetsYet": "No assets yet",
     "member": "Member",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "allProjectsInstance": "All projects on this instance",
+    "allProjectsEmpty": "This instance has no projects yet."
   },
   "projectDetail": {
     "assets": "Assets",
@@ -1092,7 +1112,15 @@
   },
   "settings": {
     "branding": "Branding",
-    "admin": "Admin"
+    "admin": "Admin",
+    "account": "Account",
+    "instance": "Instance",
+    "projects": "Projects",
+    "backToProjects": "Back to projects",
+    "sections": "Settings sections",
+    "users": "Users",
+    "storage": "Storage",
+    "instanceSettings": "Instance settings"
   },
   "profile": {
     "subtitle": "Manage your profile and account settings",
@@ -1115,7 +1143,7 @@
     "passwordChanged": "Password changed successfully."
   },
   "appearanceSettings": {
-    "subtitle": "Customize how FreeFrame looks on your device.",
+    "subtitle": "Customize how {orgName} looks on your device.",
     "themeDark": "Dark",
     "themeLight": "Light",
     "themeSystem": "System",
@@ -1227,7 +1255,8 @@
     "deactivateInviteDesc": "Their invite link stops working, they can't sign in, and they're removed from the user list. This email can't be invited again.",
     "deleteUserDesc": "They'll be removed from the user list and can't sign in. Their comments and activity stay. Give any projects they solely own a new owner first, or nobody will be able to manage them. This email can't be invited again.",
     "revokeInviteTitle": "Revoke the invite for {email}?",
-    "deleteUserTitle": "Delete {name}?"
+    "deleteUserTitle": "Delete {name}?",
+    "subtitleStorage": "See what takes up space, and clear it out"
   },
   "instanceSettings": {
     "title": "Instance storage",
@@ -1265,7 +1294,10 @@
     "compressionHigher": "Higher quality",
     "compressionBalanced": "Balanced",
     "compressionSmaller": "Smaller files",
-    "compressionSmallest": "Smallest files"
+    "compressionSmallest": "Smallest files",
+    "sectionFileTypes": "File types",
+    "allowNonMediaLabel": "Allow non-media file types",
+    "allowNonMediaHint": "Lets people upload any file, such as a ZIP archive, a PDF or a project file. Only images, audio and video are transcoded and get a preview. Every other file is stored as uploaded, and people download it to open it. Files already uploaded stay when this is turned off."
   },
   "brandingTab": {
     "identity": "Identity",

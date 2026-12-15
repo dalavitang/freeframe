@@ -26,6 +26,13 @@ const notificationIcons: Record<NotificationType, React.ElementType> = {
   approval: CheckCircle,
 }
 
+/** What an approval notification says for each verdict value in `detail`. */
+const VERDICT_PHRASES = new Map<string, 'approvalApproved' | 'approvalChangesRequested' | 'approvalRejected'>([
+  ['approved', 'approvalApproved'],
+  ['changes_requested', 'approvalChangesRequested'],
+  ['rejected', 'approvalRejected'],
+])
+
 function getNotificationText(
   n: Notification,
   t: ReturnType<typeof useTranslations<'notifications'>>,
@@ -40,8 +47,13 @@ function getNotificationText(
       return { title: t('comment', { actor, asset }), subtitle: n.comment_preview || null }
     case 'assignment':
       return { title: t('assignment', { actor, asset }), subtitle: null }
-    case 'approval':
+    case 'approval': {
+      // A verdict stores its own actor, and the stored name already carries
+      // "(guest)" for a guest, so the name is used as it is.
+      const verdict = n.detail ? VERDICT_PHRASES.get(n.detail) : undefined
+      if (verdict) return { title: t(verdict, { actor: n.actor_name || t('actorFallback'), asset }), subtitle: null }
       return { title: t('approval', { actor, asset }), subtitle: null }
+    }
     case 'due_soon':
       return { title: t('dueSoon', { asset }), subtitle: null }
     default:

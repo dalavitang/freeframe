@@ -1,8 +1,10 @@
 'use client'
 
+import { assetDisplayName } from '@/lib/file-kinds'
 import * as React from 'react'
-import { X, Download, MoreHorizontal, Layers, Share2, Trash2, FolderInput, FolderIcon, Check, Film, Music, Image as ImageIcon, Images } from 'lucide-react'
+import { X, Download, MoreHorizontal, Layers, Share2, Trash2, FolderInput, FolderIcon, Check } from 'lucide-react'
 import { useTranslations } from 'next-intl'
+import { AssetTypeIcon } from '@/components/shared/file-type-icon'
 import { cn } from '@/lib/utils'
 import { useFormatters } from '@/hooks/use-formatters'
 import { Button } from '@/components/ui/button'
@@ -33,13 +35,6 @@ function itemKey(kind: ItemKind, id: string): string {
   return `${kind}:${id}`
 }
 
-const assetTypeIcons: Record<string, React.ElementType> = {
-  video: Film,
-  audio: Music,
-  image: ImageIcon,
-  image_carousel: Images,
-}
-
 interface AssetGridProps {
   assets: Asset[]
   projectId: string
@@ -47,6 +42,8 @@ interface AssetGridProps {
   assignees?: Record<string, User>
   thumbnails?: Record<string, string>
   versionCounts?: Record<string, number>
+  /** Length in seconds of each video or audio asset's latest version, by asset id. */
+  durations?: Record<string, number>
   authorNames?: Record<string, string>
   fileSizes?: Record<string, number>
   selectedAssetId?: string | null
@@ -117,6 +114,7 @@ export function AssetGrid({
   assignees = {},
   thumbnails = {},
   versionCounts = {},
+  durations = {},
   authorNames = {},
   fileSizes = {},
   selectedAssetId,
@@ -455,7 +453,7 @@ export function AssetGrid({
                     className={cn(
                       'absolute top-2 left-2 z-10 h-5 w-5 rounded border flex items-center justify-center transition-all',
                       isFolderSelected
-                        ? 'bg-accent border-accent text-white opacity-100'
+                        ? 'bg-accent border-accent text-accent-foreground opacity-100'
                         : 'bg-black/40 border-white/30 text-transparent opacity-0 group-hover/folder:opacity-100',
                     )}
                     onClick={(e) => handleFolderCheckbox(folder.id, e)}
@@ -517,6 +515,8 @@ export function AssetGrid({
                 projectId={projectId}
                 versionCount={versionCounts[asset.id]}
                 commentCount={asset.comment_count}
+                duration={durations[asset.id]}
+                verdictSummary={asset.verdict_summary}
                 assignee={asset.assignee_id ? assignees[asset.assignee_id] : null}
                 authorName={authorNames[asset.created_by]}
                 thumbnailUrl={thumbnails[asset.id]}
@@ -607,7 +607,7 @@ export function AssetGrid({
                     <div className={cn(
                       'h-4 w-4 rounded border flex items-center justify-center transition-all',
                       isFolderSelected
-                        ? 'bg-accent border-accent text-white'
+                        ? 'bg-accent border-accent text-accent-foreground'
                         : 'bg-black/40 border-white/40 text-transparent',
                     )}>
                       {isFolderSelected && <Check className="h-2.5 w-2.5" />}
@@ -664,7 +664,6 @@ export function AssetGrid({
             const fileSize = fileSizes[asset.id]
             const versionCount = versionCounts[asset.id]
             const author = authorNames[asset.created_by]
-            const TypeIcon = assetTypeIcons[asset.asset_type] ?? ImageIcon
             const assetMenu = (
               <AssetMenuItems
                 asset={asset}
@@ -693,7 +692,7 @@ export function AssetGrid({
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={thumb} alt={asset.name} className="h-full w-full object-cover" />
                   ) : (
-                    <TypeIcon className="h-6 w-6 text-text-tertiary/60" />
+                    <AssetTypeIcon asset={asset} className="h-6 w-6 text-text-tertiary/60" />
                   )}
                   <button
                     className={cn(
@@ -705,7 +704,7 @@ export function AssetGrid({
                     <div className={cn(
                       'h-4 w-4 rounded border flex items-center justify-center transition-all',
                       selectedAssetIds.has(asset.id)
-                        ? 'bg-accent border-accent text-white'
+                        ? 'bg-accent border-accent text-accent-foreground'
                         : 'bg-black/40 border-white/40 text-transparent',
                     )}>
                       {selectedAssetIds.has(asset.id) && <Check className="h-2.5 w-2.5" />}
@@ -714,7 +713,7 @@ export function AssetGrid({
                 </div>
                 {/* Name + status */}
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-text-primary truncate leading-snug">{asset.name}</p>
+                  <p className="text-sm font-medium text-text-primary truncate leading-snug">{assetDisplayName(asset)}</p>
                 </div>
                 {/* Uploader */}
                 {showUploader && (

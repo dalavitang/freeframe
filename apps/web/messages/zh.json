@@ -99,7 +99,10 @@
     "approval": "{actor} 更新了 {asset} 的审批状态",
     "dueSoon": "{asset} 即将到期",
     "newNotification": "新通知",
-    "guestActor": "{name}（访客）"
+    "guestActor": "{name}（访客）",
+    "approvalApproved": "{actor} 批准了 {asset}",
+    "approvalChangesRequested": "{actor} 要求修改 {asset}",
+    "approvalRejected": "{actor} 拒绝了 {asset}"
   },
   "uploads": {
     "title": "上传",
@@ -506,7 +509,11 @@
     "newShareLink": "新建分享链接",
     "searchShareLinks": "搜索 {count} 个分享链接",
     "noMatchingShareLinks": "没有匹配的分享链接",
-    "noShareLinksYet": "暂无分享链接"
+    "noShareLinksYet": "暂无分享链接",
+    "passphraseSetPlaceholder": "已设置密码。输入新密码以替换",
+    "passwordSetPlaceholder": "输入新密码短语以替换",
+    "allowApprovals": "允许审批",
+    "allowViewerApprovals": "允许查看者批准、要求修改或拒绝"
   },
   "sort": {
     "sortedBy": "排序方式",
@@ -603,7 +610,7 @@
       "somethingWentWrong": "出错了，请重试。",
       "successTitle": "管理员账户已创建",
       "successDescription": "正在跳转到登录页面…",
-      "welcomeTitle": "欢迎使用 FreeFrame",
+      "welcomeTitle": "欢迎使用 {orgName}",
       "welcomeDescription": "创建超级管理员账户以开始使用。此操作只能执行一次。",
       "nameLabel": "姓名",
       "namePlaceholder": "Alex Johnson",
@@ -763,7 +770,11 @@
     "fitToScreen": "适应屏幕",
     "moreControls": "更多控制",
     "speed": "速度",
-    "qualityNamed": "画质 {quality}"
+    "qualityNamed": "画质 {quality}",
+    "previousFrame": "上一帧",
+    "nextFrame": "下一帧",
+    "previousFrameHint": "上一帧（左方向键）",
+    "nextFrameHint": "下一帧（右方向键）"
   },
   "versionSwitcher": {
     "version": "版本：",
@@ -773,7 +784,10 @@
       "ready": "就绪",
       "failed": "失败"
     },
-    "statusTitle": "v{version} — {status}"
+    "statusTitle": "v{version} — {status}",
+    "current": "当前",
+    "setAsCurrent": "设为当前版本",
+    "deleteVersion": "删除版本"
   },
   "shareDialog": {
     "share": "分享",
@@ -810,7 +824,7 @@
   },
   "fpsPrompt": {
     "title": "需要帧率",
-    "description": "此视频是在 FreeFrame 开始自动记录帧率之前上传的，因此其 fps 未存档。请选择视频的原始帧率，以便导出的标记落在正确的帧上。（新上传的视频不会询问此问题。）",
+    "description": "此视频上传时尚未自动记录帧率，因此没有其 fps 信息。请选择视频的原始帧率，以便导出的标记落在正确的帧上。（新上传的视频不会询问此问题。）",
     "export": "导出"
   },
   "compare": {
@@ -867,7 +881,9 @@
     "keywords": "关键词",
     "secureShareLink": "安全分享链接",
     "privateLinkSignIn": "此链接为私密链接。请登录以查看分享内容。",
-    "signInToContinue": "登录以继续"
+    "signInToContinue": "登录以继续",
+    "linkCheckFailedTitle": "请重试",
+    "linkCheckFailedDesc": "暂时无法检查此链接。请稍后刷新页面。"
   },
   "shareFolder": {
     "download": "下载",
@@ -907,7 +923,9 @@
     "name": "名称",
     "size": "大小",
     "date": "日期",
-    "loadMore": "加载更多"
+    "loadMore": "加载更多",
+    "giveVerdict": "给出您的评审意见",
+    "giveVerdictDesc": "输入您的姓名和邮箱，让团队知道这条评审意见来自谁。"
   },
   "upload": {
     "dragPrompt": "拖拽文件和文件夹以进行上传。",
@@ -956,7 +974,9 @@
     "firstProjectHint": "整理和审阅您的媒体素材",
     "noAssetsYet": "暂无素材",
     "member": "成员",
-    "cancel": "取消"
+    "cancel": "取消",
+    "allProjectsInstance": "此实例上的所有项目",
+    "allProjectsEmpty": "此实例还没有任何项目。"
   },
   "projectDetail": {
     "assets": "素材",
@@ -1092,7 +1112,15 @@
   },
   "settings": {
     "branding": "品牌",
-    "admin": "管理员"
+    "admin": "管理员",
+    "account": "账户",
+    "instance": "实例",
+    "projects": "项目",
+    "backToProjects": "返回项目",
+    "sections": "设置分区",
+    "users": "用户",
+    "storage": "存储",
+    "instanceSettings": "实例设置"
   },
   "profile": {
     "subtitle": "管理您的个人资料和账户设置",
@@ -1115,7 +1143,7 @@
     "passwordChanged": "密码修改成功。"
   },
   "appearanceSettings": {
-    "subtitle": "自定义 FreeFrame 在此设备上的显示效果。",
+    "subtitle": "自定义 {orgName} 在此设备上的显示效果。",
     "themeDark": "深色",
     "themeLight": "浅色",
     "themeSystem": "跟随系统",
@@ -1227,7 +1255,8 @@
     "deactivateInviteDesc": "他们的邀请链接将失效，无法登录，并从用户列表中移除。该邮箱无法再次被邀请。",
     "deleteUserDesc": "他们将从用户列表中移除且无法登录。其评论和活动会保留。请先为仅由他们拥有的项目指定新所有者，否则将无人能够管理这些项目。该邮箱无法再次被邀请。",
     "revokeInviteTitle": "撤销发给 {email} 的邀请？",
-    "deleteUserTitle": "删除 {name}？"
+    "deleteUserTitle": "删除 {name}？",
+    "subtitleStorage": "查看空间占用并清理"
   },
   "instanceSettings": {
     "title": "实例存储",
@@ -1265,7 +1294,10 @@
     "compressionHigher": "较高画质",
     "compressionBalanced": "均衡",
     "compressionSmaller": "较小文件",
-    "compressionSmallest": "最小文件"
+    "compressionSmallest": "最小文件",
+    "sectionFileTypes": "文件类型",
+    "allowNonMediaLabel": "允许非媒体文件类型",
+    "allowNonMediaHint": "允许用户上传任意文件，例如 ZIP 压缩包、PDF 或项目文件。只有图像、音频和视频会被转码并生成预览。其他文件将按原样存储，用户下载后打开。关闭此选项后，已上传的文件会保留。"
   },
   "brandingTab": {
     "identity": "身份标识",

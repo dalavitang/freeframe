@@ -1,11 +1,15 @@
 'use client'
 
+import { setTokens } from '@/lib/auth'
+import { usesRefreshCookie } from '@/lib/auth-transport'
+import type { AuthTokens } from '@/types'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { api, ApiError } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useBranding } from '@/components/shared/branding-provider'
 
 interface FormState {
   email: string
@@ -48,6 +52,7 @@ function validate(form: FormState, t: ReturnType<typeof useTranslations<'auth.se
 export function SetupWizard() {
   const router = useRouter()
   const t = useTranslations('auth.setup')
+  const { orgName } = useBranding()
   const [form, setForm] = useState<FormState>({
     email: '',
     name: '',
@@ -79,11 +84,12 @@ export function SetupWizard() {
     setLoading(true)
     setErrors({})
     try {
-      await api.post('/setup/create-superadmin', {
+      const tokens = await api.post<AuthTokens>('/setup/create-superadmin', {
         email: form.email,
         name: form.name,
         password: form.password,
       })
+      if (usesRefreshCookie()) setTokens(tokens.access_token)
       setSuccess(true)
       setTimeout(() => {
         router.push('/login')
@@ -116,7 +122,7 @@ export function SetupWizard() {
   return (
     <div>
       <div className="mb-8">
-        <h1 className="text-xl font-semibold text-text-primary mb-1">{t('welcomeTitle')}</h1>
+        <h1 className="text-xl font-semibold text-text-primary mb-1">{t('welcomeTitle', { orgName })}</h1>
         <p className="text-sm text-text-secondary">
           {t('welcomeDescription')}
         </p>

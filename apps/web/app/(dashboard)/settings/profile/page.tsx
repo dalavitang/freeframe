@@ -76,14 +76,11 @@ export default function ProfilePage() {
 
     setIsSavingPassword(true)
     try {
-      const response = await api.patch('/auth/change-password', {
+      const response = await api.patch<{ access_token: string; refresh_token?: string }>('/auth/change-password', {
         current_password: currentPassword,
         new_password: newPassword,
-      }) as { access_token: string, refresh_token:string}
-
-      if (response.access_token && response.refresh_token) {
-        setTokens(response.access_token, response.refresh_token)
-      }
+      })
+      setTokens(response.access_token, response.refresh_token)
 
       setCurrentPassword('')
       setNewPassword('')
@@ -105,7 +102,7 @@ export default function ProfilePage() {
           <User className="h-5 w-5 text-text-primary" />
         </div>
         <div>
-          <h1 className="text-lg font-semibold text-text-primary">{tn('profile')}</h1>
+          <h2 className="text-lg font-semibold text-text-primary">{tn('profile')}</h2>
           <p className="text-sm text-text-secondary">
             {t('subtitle')}
           </p>
@@ -114,9 +111,9 @@ export default function ProfilePage() {
 
       {/* Profile section */}
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold text-text-primary border-b border-border pb-2">
+        <h3 className="text-sm font-semibold text-text-primary border-b border-border pb-2">
           {tn('profile')}
-        </h2>
+        </h3>
 
         <ProfileAvatarEditor />
 
@@ -163,9 +160,9 @@ export default function ProfilePage() {
 
       {/* Password section */}
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold text-text-primary border-b border-border pb-2">
+        <h3 className="text-sm font-semibold text-text-primary border-b border-border pb-2">
           {t('changePassword')}
-        </h2>
+        </h3>
 
         <form onSubmit={handlePasswordSave} className="space-y-4">
           <div className="space-y-1.5">

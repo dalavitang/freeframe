@@ -26,7 +26,7 @@ Any provider works: Hetzner, DigitalOcean, AWS, Google Cloud, Azure, Hostinger, 
 Log in to the server and run:
 
 ```bash
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/Techiebutler/freeframe/latest/install.sh)"
+sudo FREEFRAME_CHANNEL=stable bash -c "$(curl -fsSL https://raw.githubusercontent.com/Techiebutler/freeframe/stable/install.sh)"
 ```
 
 The installer is for **Linux servers only**:
@@ -37,18 +37,18 @@ The installer is for **Linux servers only**:
 
 This downloads a small script and runs it as the administrator (`sudo`). The script runs `freeframe install`, which checks the server first and changes nothing if a check fails. You can read the script before running it: it is [`install.sh`](../install.sh) in this repository.
 
-The command works from v1.22.0, the first release that has the installer. `latest` is the newest published release. We will switch this command to `stable`, the release we have validated for production, once the first release containing the installer has been promoted there.
+The command installs `stable`, the release we have validated for production, and the server keeps following it: `sudo freeframe update` moves to the next release promoted there. To follow every release as soon as it is published, write `latest` in both places instead (`FREEFRAME_CHANNEL=latest` and `.../latest/install.sh`). The installer is in every release from v1.22.0.
 
 If you need to set a variable (see [Unattended installs](#unattended-installs-cloud-init-ansible) below), put it after `sudo`, because `sudo` drops variables set before it:
 
 ```bash
-sudo FREEFRAME_DOMAIN=review.yourstudio.com bash -c "$(curl -fsSL https://raw.githubusercontent.com/Techiebutler/freeframe/latest/install.sh)"
+sudo FREEFRAME_CHANNEL=stable FREEFRAME_DOMAIN=review.yourstudio.com bash -c "$(curl -fsSL https://raw.githubusercontent.com/Techiebutler/freeframe/stable/install.sh)"
 ```
 
 To give answers as options instead, write `install` after the closing quote, then the options. With `bash -c`, the first word after the script is only its name, so `install` must be there:
 
 ```bash
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/Techiebutler/freeframe/latest/install.sh)" install --domain review.yourstudio.com
+sudo FREEFRAME_CHANNEL=stable bash -c "$(curl -fsSL https://raw.githubusercontent.com/Techiebutler/freeframe/stable/install.sh)" install --domain review.yourstudio.com
 ```
 
 **Why `bash -c` and not `curl ... | sudo bash`?** Ubuntu 26.04's `sudo` is sudo-rs, which cannot pass your keyboard to a script that arrives through a pipe: the first question would freeze. The installer notices this before it downloads anything, and shows the `bash -c` command to use instead. The `bash -c` form works with every `sudo`. A piped command is still fine for [unattended installs](#unattended-installs-cloud-init-ansible), which ask nothing.
@@ -209,7 +209,7 @@ Docker and its images, NVIDIA's container toolkit, the apt sources, the swap fil
 ```bash
 sudo mkdir -p /opt/freeframe
 sudo install -m 600 /root/freeframe-removed-<date>-<time>/.env.prod /opt/freeframe/.env.prod
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/Techiebutler/freeframe/latest/install.sh)"
+sudo FREEFRAME_CHANNEL=stable bash -c "$(curl -fsSL https://raw.githubusercontent.com/Techiebutler/freeframe/stable/install.sh)"
 ```
 
 Without the settings file the installer refuses the kept volumes (they look like a FreeFrame set up by hand) and points at the saved settings. If the volumes are gone, the same steps give an empty FreeFrame; then `sudo freeframe restore /root/freeframe-removed-<date>-<time>/freeframe-<date>-<time>.dump` puts the final backup back. A backup holds the database only, not footage kept on the server.
@@ -240,7 +240,8 @@ For a script with nobody at the keyboard, give every answer ahead of time. This 
 Example, as cloud-init runs it (as root, so no `sudo`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Techiebutler/freeframe/latest/install.sh | \
+curl -fsSL https://raw.githubusercontent.com/Techiebutler/freeframe/stable/install.sh | \
+  FREEFRAME_CHANNEL=stable \
   FREEFRAME_YES=1 \
   FREEFRAME_DOMAIN=review.yourstudio.com \
   FREEFRAME_ADMIN_EMAIL=you@yourstudio.com \
@@ -357,7 +358,7 @@ These are the manual ways, fully supported next to the [installer](#install-on-a
 
 ### Run the published images
 
-This works from v1.22.0, the first release that has these compose files. You need only the compose files and your settings; download them from the ref you want to follow (`latest`, or a pinned `vX.Y.Z` from v1.22.0 on). `latest` is the newest published release. We will switch these commands to `stable`, the release we have validated for production, once the first release containing these files has been promoted there.
+This works from v1.22.0, the first release that has these compose files. You need only the compose files and your settings; download them from the ref you want to follow: `stable`, the release we have validated for production, as below; `latest`, the newest published release; or a pinned `vX.Y.Z` from v1.22.0 on.
 
 ```bash
 mkdir freeframe && cd freeframe
@@ -365,7 +366,7 @@ mkdir freeframe && cd freeframe
 # actual credentials. Nothing after the download runs unless every file arrived.
 # At minimum: change passwords, set FRONTEND_URL to your https:// URL, configure S3, email, and JWT_SECRET
 ( set -e; for f in docker-compose.prod.yml docker-compose.images.yml .env.example; do
-    curl -fsSLO "https://raw.githubusercontent.com/Techiebutler/freeframe/latest/$f" \
+    curl -fsSLO "https://raw.githubusercontent.com/Techiebutler/freeframe/stable/$f" \
       || { echo "Could not download $f: check the ref." >&2; exit 1; }
   done ) \
   && cp .env.example .env.prod \
@@ -501,6 +502,39 @@ location /api/ {
 
 Traefik in the bundled Compose already routes the sub-path to the web app and `/api` to the API, so forwarding both to FreeFrame's port 80 is enough; only a proxy that terminates the sub-path itself has to name the API separately. Leave `NEXT_PUBLIC_BASE_PATH` empty for a root deployment (the default).
 
+### Short share URLs
+
+Share links are also issued an 8-character short code, so a link reads
+`https://your-domain.example/s/6RBr2cQd` instead of
+`https://your-domain.example/share/<46-char-token>`. No reverse-proxy
+configuration is needed: the web app serves `/s/<code>`, looks the code up
+against the API server-side through `GET /resolve/<code>`, and redirects (307)
+to the share page. The redirect target is a path on the same host, so visitors
+stay on the address they used and the app handles any basePath. That works for
+every deployment shape, including sub-path ones:
+
+- Root deployment: `https://your-domain.example/s/6RBr2cQd`
+- Sub-path deployment (`NEXT_PUBLIC_BASE_PATH=/freeframe`): `https://your-domain.example/freeframe/s/6RBr2cQd`
+
+The lookup reaches the API through `API_INTERNAL_URL` when set, or through
+`NEXT_PUBLIC_API_URL` otherwise. The bundled Docker Compose sets
+`API_INTERNAL_URL=http://api:8000` for you. If you run the web app any other
+way, set it yourself: the published web image is built with
+`NEXT_PUBLIC_API_URL=/api`, a relative path a server-side fetch cannot use, so
+without `API_INTERNAL_URL` every short link shows the retry screen.
+
+An unknown or deleted code, or one that points into trashed content, shows the
+share page's "Link not found" screen. Links
+created before this feature shipped have no code — run the backfill once to
+assign codes to them:
+
+```bash
+docker compose --env-file .env.prod -f docker-compose.prod.yml exec api python -m apps.api.scripts.backfill_short_codes
+```
+
+Short URLs appear in the dashboard and in share emails whenever a code exists,
+with the full token URL as the fallback.
+
 ---
 
 ## Bring Your Own Infrastructure
@@ -512,7 +546,7 @@ FreeFrame's Docker Compose includes PostgreSQL and Redis by default, but you can
 Works with: **AWS RDS, Google Cloud SQL, Supabase, Neon, DigitalOcean Managed DB, or any PostgreSQL 15+ instance.**
 
 1. Remove the `postgres` service and `pgdata` volume from `docker-compose.prod.yml`
-2. Remove `postgres` from the `depends_on` of the `api`, `worker`, and `maintenance_worker` services
+2. Remove `postgres` from the `depends_on` of the `api`, `worker`, `webhook_worker`, and `maintenance_worker` services
 3. In `.env.prod`, set `DATABASE_URL` to your external database:
    ```
    DATABASE_URL=postgresql://user:password@your-db-host:5432/freeframe
@@ -527,7 +561,7 @@ Works with: **AWS RDS, Google Cloud SQL, Supabase, Neon, DigitalOcean Managed DB
 Works with: **AWS ElastiCache, Upstash, Redis Cloud, DigitalOcean Managed Redis, or any Redis 7+ / Valkey instance.** Valkey is a drop-in Redis replacement and works out of the box.
 
 1. Remove the `redis` service and `redisdata` volume from `docker-compose.prod.yml`
-2. Remove `redis` from the `depends_on` of the `api`, `worker`, `email_worker`, `maintenance_worker`, and `beat` services
+2. Remove `redis` from the `depends_on` of the `api`, `worker`, `email_worker`, `webhook_worker`, `maintenance_worker`, and `beat` services
 3. In `.env.prod`, set `REDIS_URL` to your external instance:
    ```
    REDIS_URL=redis://:password@your-redis-host:6379/0
@@ -692,7 +726,7 @@ All environment variables are documented in [`.env.example`](../.env.example). K
 | `S3_ENDPOINT` | S3 endpoint the API and workers use (non-AWS); ignored when `S3_STORAGE=s3` | `http://minio:9000` |
 | `S3_PUBLIC_ENDPOINT` | Browser-reachable base URL for presigned URLs, when it differs from `S3_ENDPOINT` | (empty = `S3_ENDPOINT`) |
 | `S3_STORAGE_CLASS` | Storage class for media (uploaded originals, every transcoder output and watermarked renders), set by the server when each object is created. Avatars, logos and posters keep the bucket default. MinIO and Silo accept only `STANDARD` and `REDUCED_REDUNDANCY`; Garage ignores it; `GLACIER` and `DEEP_ARCHIVE` are refused at startup | (empty = bucket default) |
-| `CORS_ALLOW_ORIGINS` | Extra browser origins, comma-separated, allowed by the API and (non-AWS) the bucket | (empty) |
+| `CORS_ALLOW_ORIGINS` | Extra browser origins, comma-separated, allowed by the API and (non-AWS) the bucket. Avoid `*` with credentialed requests. | (empty) |
 | `JWT_SECRET` | Auth token signing key | (required, generate with `openssl rand -hex 64`) |
 | `FRONTEND_URL` | Your FreeFrame URL (with https://) | (required) |
 | `DOMAIN` | Your domain; required with `docker-compose.https.yml`, which requests the certificate | (optional) |
@@ -701,6 +735,7 @@ All environment variables are documented in [`.env.example`](../.env.example). K
 | `API_WORKERS` | Gunicorn worker processes | `4` |
 | `TRANSCODING_CONCURRENCY` | Parallel transcoding jobs | `2` |
 | `EMAIL_CONCURRENCY` | Parallel email jobs | `2` |
+| `WEBHOOK_CONCURRENCY` | Parallel webhook deliveries | `1` |
 | `MAINTENANCE_CONCURRENCY` | Parallel housekeeping jobs | `1` |
 | `CELERY_LOGLEVEL` | Log level of the Celery workers and beat. At `warning` they still log what the retention GC, stale-upload reaper and orphan sweep deleted, and any sweep that is switched off | `info` |
 | `UPLOAD_CONCURRENCY` | Upload parts in flight across the whole browser tab, shared by every file being uploaded (the earliest file first), not per file. Values above 6 only help when the storage endpoint speaks HTTP/2: over HTTP/1.1 a browser opens at most 6 connections per host, shared by all its tabs, so parts past the sixth wait for a free connection before they send anything, which with large parts on a slow uplink can be minutes. The upload leaves such a waiting part alone while other parts in the tab are sending, and gives up on it (and retries it) only after 5 minutes without a first byte. Read when the web container starts, so changing it needs `docker compose ... up -d web` with the same `--env-file` and every `-f` file you start FreeFrame with (`docker compose restart` does not re-read `.env.prod`), not a rebuild. The older name `NEXT_PUBLIC_UPLOAD_CONCURRENCY` is still read when this one is unset | `5` |
@@ -708,16 +743,29 @@ All environment variables are documented in [`.env.example`](../.env.example). K
 | `TRANSCODER_OUTPUT` | Output codec: `h264_8` (broad compatibility) or `h265_10` (HEVC 10-bit) | `h264_8` |
 | `TRANSCODER_HDR` | `convert` (tone-map HDR to SDR) or `preserve` (keep HDR tags) | `convert` |
 | `TRANSCODER_QUALITIES` | Ladder rungs to build: any of `2160p`, `1080p`, `720p`, `360p`. A rung names the source's short side, so portrait video is sized like landscape (1080x1920 under `1080p` keeps its size). Rungs above the source are dropped, and if that leaves none the smallest is built at the source's own size, so `2160p` alone gives one rendition at source size for anything up to 4K | `1080p,720p,360p` |
-| `TRANSCODER_CRF_OFFSET` | Fallback for the **Compression** slider in Admin Dashboard → Instance settings → Review streams, which sets the same thing in the app and wins once an admin has moved it, and which an admin can hand back with **Use server default**. A whole number of CRF steps from `-12` to `12`; negative is better quality and bigger files, and about six steps is a doubling of bitrate. `0` leaves the encode byte-identical to what it was. The ladder's own numbers suit ordinary review footage; graded work with large dark gradients bands visibly at the default top rung of CRF 24, and `-8` puts the default software x264 8-bit ladder on CRF 16 / 18 / 22 (the slider's *Highest quality*); measured on one 1080p dark-gradient master, its top rung went from about 0.8 to about 1.5 Mbit/s. Those numbers are the **default software x264 8-bit ladder**: a 10-bit `TRANSCODER_OUTPUT` (`h265_10`) already encodes 8 CRF steps lower, so `-8` means CRF 8 / 10 / 14 there, and the hardware backends start from their own numbers (`-global_quality` 12 / 14 / 18 on QSV and VAAPI, and NVENC shifts its constant qp). It shifts every backend by the same number of steps, whatever quality option that backend uses (CRF on libx264/libx265, `-global_quality` on QSV and VAAPI, `-qp` on NVENC); a negative value additionally switches software H.264 to `-aq-mode 3`, which biases bits toward dark areas, and no `-aq-mode` is added at `0` and above. Only new transcodes are affected; existing videos keep their renditions until a new version is uploaded. Changing it needs both the `api` and the `worker` container recreated, because each reads the environment at start. An unusable value is logged and ignored | `0` |
+| `TRANSCODER_CRF_OFFSET` | Fallback for the **Compression** slider in Settings → Instance → Instance settings → Review streams, which sets the same thing in the app and wins once an admin has moved it, and which an admin can hand back with **Use server default**. A whole number of CRF steps from `-12` to `12`; negative is better quality and bigger files, and about six steps is a doubling of bitrate. `0` leaves the encode byte-identical to what it was. The ladder's own numbers suit ordinary review footage; graded work with large dark gradients bands visibly at the default top rung of CRF 24, and `-8` puts the default software x264 8-bit ladder on CRF 16 / 18 / 22 (the slider's *Highest quality*); measured on one 1080p dark-gradient master, its top rung went from about 0.8 to about 1.5 Mbit/s. Those numbers are the **default software x264 8-bit ladder**: a 10-bit `TRANSCODER_OUTPUT` (`h265_10`) already encodes 8 CRF steps lower, so `-8` means CRF 8 / 10 / 14 there, and the hardware backends start from their own numbers (`-global_quality` 12 / 14 / 18 on QSV and VAAPI, and NVENC shifts its constant qp). It shifts every backend by the same number of steps, whatever quality option that backend uses (CRF on libx264/libx265, `-global_quality` on QSV and VAAPI, `-qp` on NVENC); a negative value additionally switches software H.264 to `-aq-mode 3`, which biases bits toward dark areas, and no `-aq-mode` is added at `0` and above. Only new transcodes are affected; existing videos keep their renditions until a new version is uploaded. Changing it needs both the `api` and the `worker` container recreated, because each reads the environment at start. An unusable value is logged and ignored | `0` |
 | `TRANSCODER_AUDIO_BITRATE` | AAC bitrate for the audio of video review streams, as `<n>k` between `64k` and `512k` (for example `320k` for music and final-mix review). Empty leaves ffmpeg's own choice, AAC-LC at about 128 kb/s for stereo. The value is the total for all channels, and ffmpeg's default for a surround source is already higher (about 341 kb/s for 5.1 and 469 kb/s for 7.1), so a stereo-sized value such as `320k` lowers surround quality. The codec is always AAC-LC, the one every browser plays over HLS. Applies to every rendition, so storage grows by the extra bitrate times the number of rungs. A source-copied upload whose audio is already AAC keeps its own audio untouched; non-AAC audio in a copy is encoded at this bitrate, or `192k` when it is empty. An unusable value is logged and ignored | *(empty)* |
 | `TRANSCODER_SOURCE_COPY` | Package an already browser-safe source into HLS without re-encoding, where the ladder above resolves to one rendition at the source's own size | `false` |
 | `TRANSCODER_CPU_LIMIT` | Cap the CPU one transcode takes: a core count (`6`) or a share of what the process may use (`50%`). Empty = unbounded. Covers the encoders and the filter graph, not decoding, so a heavy master can run over by roughly a quarter, and a low budget can push a long master past ffmpeg's 4-hour ceiling — see `.env.example`. Per ffmpeg process, so the machine-wide ceiling is this times `TRANSCODING_CONCURRENCY` | *(empty)* |
+| `WEBHOOK_URL` | Where to POST a JSON notice when a version finishes transcoding or fails. Empty turns webhooks off. See [Webhooks](#webhooks) | *(empty)* |
+| `WEBHOOK_SECRET` | Key for the `X-FreeFrame-Signature` HMAC-SHA256 header. Empty sends the notice unsigned | *(empty)* |
+| `WEBHOOK_EVENTS` | Comma-separated events to send: `transcode_complete`, `transcode_failed` | both |
 
-Upload part size is set in the app rather than the environment: **Admin Dashboard → Instance settings → Uploads**. Automatic (the default) keeps 10 MB parts up to ~5 GB and grows them for bigger files to about 500 parts, which keeps the storage backend's assembly at the end of an upload short. Fixed cuts every upload into one size from 5 to 512 MB, and refuses a file that would need more than 10,000 parts. A completion that takes 5 seconds or more is logged by the API with where the time went (`completing upload … took …`), which is the place to look when uploads wait at "Finalizing".
+The browser refresh-cookie flow requires a same-origin API (normally
+`NEXT_PUBLIC_API_URL=/api` behind a reverse proxy). Forward `Sec-Fetch-Site`
+and `Origin` unchanged. Plain HTTP installs and clients that use a separate
+API origin must omit `X-FF-Client: web` and keep using JSON refresh tokens.
+Cookie mode accepts a JSON body token during migration. That fallback stays for
+one minor release after the web client ships, then goes with an upgrade note.
+The refresh cookie is used only on HTTPS pages.
+
+Upload part size is set in the app rather than the environment: **Settings → Instance → Instance settings → Uploads**. Automatic (the default) keeps 10 MB parts up to ~5 GB and grows them for bigger files to about 500 parts, which keeps the storage backend's assembly at the end of an upload short. Fixed cuts every upload into one size from 5 to 512 MB, and refuses a file that would need more than 10,000 parts. A completion that takes 5 seconds or more is logged by the API with where the time went (`completing upload … took …`), which is the place to look when uploads wait at "Finalizing".
 
 Uploads wait in a queue. Files dropped or picked together start in the order they were added, with up to three files active at a time, and the earliest file gets the bandwidth first, so a lost connection leaves whole finished files rather than many half-sent ones. `UPLOAD_CONCURRENCY` is the one budget of upload parts those files share: it used to apply to each file on its own, so with several files uploading at once a tab now sends no more parts than the setting says, where it used to send that many per file. If you raised it to speed up a single large file, it still does. If storage is unreachable when a file's turn comes, the queue pauses (the Uploads panel says "Waiting for storage" or "Waiting for connection") and carries on by itself when it answers again.
 
-Who may download originals is also set in the app: **Admin Dashboard → Instance settings → Downloads**. *Transcode only* (the default) gives share-link visitors, visitors to a public project and people an asset is shared with directly the transcode (a video's MP4, an audio file's MP3, an image's WebP), as earlier releases did; a video with no MP4 still downloads its original. *Original or transcode* lets them pick the original too. Project members can always pick the original one asset at a time. Bulk downloads (a selection on the project page, Download All on a share link) follow this setting for everyone: originals when it is on, transcodes when it is off. Camera masters can be many times the size of the transcode, so turning it on can raise storage egress considerably.
+Who may download originals is also set in the app: **Settings → Instance → Instance settings → Downloads**. *Transcode only* (the default) gives share-link visitors, visitors to a public project and people an asset is shared with directly the transcode (a video's MP4, an audio file's MP3, an image's WebP), as earlier releases did; a video with no MP4 still downloads its original. *Original or transcode* lets them pick the original too. Project members can always pick the original one asset at a time. Bulk downloads (a selection on the project page, Download All on a share link) follow this setting for everyone: originals when it is on, transcodes when it is off. Camera masters can be many times the size of the transcode, so turning it on can raise storage egress considerably.
+
+Which files can be uploaded is set in the app too: **Settings → Instance → Instance settings → File types**. With *Allow non-media file types* off (the default), only images, audio and video upload, as in earlier releases. With it on, any file uploads. Only images, audio and video in the formats FreeFrame accepted before are transcoded; every other file is stored as uploaded and counts toward the storage limit at its full size, has no preview, and is downloaded to be opened. FreeFrame does not scan uploads, so turn this on only where you trust the people who can upload, and tell reviewers to treat a downloaded file as they would an email attachment. Media in a format FreeFrame does not transcode (an `.mts`, a `.3gp`, an MXF) is also such a file, and cannot later take a transcoded version: convert it before upload to review it in the player. Such a file is served only as a download, as `application/octet-stream`: every download link signs that content type and an attachment disposition, so it is never opened in the browser from storage. A version of such a file sends no webhook (see [Webhooks](#webhooks)). Turning the setting off stops new uploads of such files and keeps the ones already uploaded.
 
 ---
 
@@ -795,8 +843,46 @@ To go back to the CPU, leave `-f docker-compose.gpu.yml` out and run `up -d` aga
 
 1. Build the API image with `--build-arg ENABLE_HWACCEL=true` (see
    [Build from source](#build-from-source)).
-2. Pass `/dev/dri` through to the `worker` service.
+2. Pass `/dev/dri` through to the `worker` service, and give it the host's `render`
+   group. The image runs as a non-root user, which can open the device only as a
+   member of that group. Find the group's number on the host:
+
+   ```bash
+   getent group render     # e.g. render:x:992:
+   ```
+
+   and add it to the worker, in `docker-compose.prod.yml` or an override file:
+
+   ```yaml
+   worker:
+     devices:
+       - /dev/dri:/dev/dri
+     group_add:
+       - "992"   # the number getent printed
+   ```
+
 3. Set `TRANSCODER_PIPELINE` to `Intel`, or leave it as `Auto` to detect it.
+4. Check that the worker can open the device:
+
+   ```bash
+   docker compose --env-file .env.prod -f docker-compose.prod.yml \
+     exec worker vainfo --display drm --device /dev/dri/renderD128
+   ```
+
+   It should print `Intel iHD driver` and a list of `VAProfile...` entries. A
+   permission error means the `group_add` number does not match the host's
+   `render` group.
+
+The worker logs the backend it picked once, at its first transcode, for example
+`[transcoder] backend: vaapi (TRANSCODER_PIPELINE=Intel)`. When it cannot use the
+GPU it says why: `/dev/dri is missing`, or `ffmpeg has no hevc_vaapi encoder` for an
+image built without `ENABLE_HWACCEL=true`. A device the worker can see but not open
+(a missing `group_add`) still picks VAAPI; every job then logs that the hardware
+attempt failed and retries on the software pipeline.
+
+Measured on an Intel Core i3-13100 (UHD Graphics 730), with the default ladder and
+one transcode at a time, VAAPI processed three 2:15 clips (UHD H.264, UHD H.265 and
+HD H.264) about 3× faster than the CPU (#707).
 
 If you build the `2160p` rung, a GPU is worth it: a 4K encode takes about four times
 the CPU of a 1080p one. A master that is already H.264 8-bit 4:2:0 can skip the
@@ -809,6 +895,50 @@ to be the bottleneck on 4K ProRes. Video with a display rotation (most portrait
 phone footage) has to be turned upright in system memory: on NVIDIA it is still
 decoded on the GPU and passed through system memory, which costs a little CPU; on
 Intel it is decoded on the CPU.
+
+### Webhooks
+
+Set `WEBHOOK_URL` and FreeFrame POSTs a JSON notice to it when a version becomes
+watchable (`transcode_complete`) or its processing fails (`transcode_failed`), so
+a chat channel, job board or script does not have to poll the API. The URL is
+instance-level and set only here, never from the app. The `worker` queues the
+notice and the `webhook_worker` sends it. Only a container that sees `WEBHOOK_URL`
+queues anything, so recreate both after changing it. A version of a file that
+is not media (see *File types* above) is never transcoded and sends no webhook.
+
+```json
+{
+  "event": "transcode_complete",
+  "delivered_at": "2026-09-18T01:12:44Z",
+  "project": { "id": "…", "name": "Staffel 3" },
+  "folder": { "id": "…", "name": "Rohschnitt", "path": ["Folge 04", "Rohschnitt"] },
+  "asset": { "id": "…", "name": "EP04_v3" },
+  "version": { "id": "…", "number": 3, "status": "ready" }
+}
+```
+
+`folder` is `null` for an asset at the project root; `path` runs from the
+outermost folder down to this one and does not include the project. Ids are the
+stable keys; names are a snapshot at delivery time. `status` is `failed` for
+`transcode_failed`. Nothing is sent for a version, asset, folder or project that has
+been deleted since, and the body holds no presigned URL: a receiver that wants
+the file asks the API with its own credentials.
+
+| Header | Value |
+|--------|-------|
+| `X-FreeFrame-Event` | The event name |
+| `X-FreeFrame-Delivery` | A UUID, the same on every retry of one notice. Drop a repeat you have already handled |
+| `X-FreeFrame-Signature` | `sha256=` and the hex HMAC-SHA256 of the raw request body with `WEBHOOK_SECRET`; only with a secret set. Compare it in constant time, and reject a `delivered_at` that is too old |
+
+Any 2xx answer counts as delivered. A connection error, a timeout (10 s
+to connect and for each read, 15 s for the whole attempt), a 5xx, 408, 425 or 429
+is retried five times with a growing delay (30 s, then 1, 2, 4
+and 8 minutes) and then logged and dropped; any other 4xx is logged and not
+retried. Redirects are not followed. Deliveries run on their own `webhooks`
+queue, served by the `webhook_worker` alone, so a dead endpoint never holds a
+transcode or a sign-in email. Raise `WEBHOOK_CONCURRENCY` to send more at once.
+A `WEBHOOK_URL` that is not an http(s) URL with a host is logged as a warning and
+nothing is sent.
 
 ### Email Workers
 
@@ -885,6 +1015,7 @@ subscriber is silently never executed. The shipped topology is:
 | `transcoding` | `worker` | Video/audio/image processing, metadata backfill, watermarking |
 | `email_high` | `email_worker` | Magic codes, invites |
 | `email_low` | `email_worker` | Mentions, comments, approvals, share notices |
+| `webhooks` | `webhook_worker` | Outgoing webhook deliveries |
 | `maintenance` | `maintenance_worker` | Retention GC, stale-upload reaper, orphan sweep |
 | `default` | nobody, by design | Should always be empty |
 
@@ -903,11 +1034,18 @@ registered task routes somewhere no compose worker consumes.
 docker compose --env-file .env.prod -f docker-compose.prod.yml exec postgres \
   pg_dump -U freeframe freeframe | gzip > backup_$(date +%Y%m%d_%H%M%S).sql.gz
 
-# Restore from backup
+# Restore from backup: stop everything, start only Postgres, recreate the database empty, restore, start
+docker compose --env-file .env.prod -f docker-compose.prod.yml stop
+docker compose --env-file .env.prod -f docker-compose.prod.yml up -d postgres
+docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T postgres dropdb -U freeframe --force freeframe
+docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T postgres createdb -U freeframe freeframe
 gunzip -c backup_20260403_120000.sql.gz | \
   docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T postgres \
-  psql -U freeframe freeframe
+  psql -v ON_ERROR_STOP=1 -U freeframe freeframe
+docker compose --env-file .env.prod -f docker-compose.prod.yml up -d
 ```
+
+Restore into an empty database, as above. Restoring on top of the existing one exits without complaint but leaves a mix of both that the API may refuse to start on. Give every command the same `-f` files you start FreeFrame with (for example `-f docker-compose.images.yml`). The installer's `sudo freeframe restore` does all of this for you.
 
 ### Automated Daily Backups
 
@@ -947,7 +1085,7 @@ Your media files are already in S3. For redundancy:
 ```bash
 cd freeframe
 ( set -e; for f in docker-compose.prod.yml docker-compose.images.yml; do
-    curl -fsSLO "https://raw.githubusercontent.com/Techiebutler/freeframe/latest/$f" \
+    curl -fsSLO "https://raw.githubusercontent.com/Techiebutler/freeframe/stable/$f" \
       || { echo "Could not download $f: check the ref." >&2; exit 1; }
   done ) \
   && docker compose --env-file .env.prod -f docker-compose.prod.yml -f docker-compose.images.yml pull \
@@ -956,11 +1094,11 @@ cd freeframe
 
 Download `docker-compose.https.yml` and `docker-compose.storage.yml` again too if you use them, and keep their `-f` flags in both commands. If you set `FREEFRAME_VERSION` in `.env.prod`, change it to the version you want (or remove it to follow the downloaded file). Keep your own changes in an extra `-f` file rather than editing the downloaded ones, so downloading again does not overwrite them.
 
-**Building from source** (unchanged):
+**Building from source** (unchanged), on a clone of the `stable` branch:
 
 ```bash
 cd freeframe
-git pull origin main
+git pull
 docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
 ```
 
@@ -1039,7 +1177,7 @@ Only for deployments that run the optional self-hosted storage block in `docker-
 
 ### Upgrading past the storage measurement ([#599](https://github.com/Techiebutler/freeframe/pull/599))
 
-Only matters if your instance has a storage limit set (**Settings → Admin → Instance settings → Storage limit (GB)**, `storage_limit_bytes`; `0` is unlimited). With no limit, nothing here can refuse an upload and you can skip to step 4.
+Only matters if your instance has a storage limit set (**Settings → Instance → Instance settings → Storage limit (GB)**, `storage_limit_bytes`; `0` is unlimited). With no limit, nothing here can refuse an upload and you can skip to step 4.
 
 Used storage now has one definition everywhere, and it counts two things it did not count before: **the trash**, from the moment the new API starts, and **what the transcoder wrote**, once the backfill has measured it. Nothing is deleted and no object moves; the bucket was always this full. But the number the cap is enforced against goes up, and on a near-full instance the first increase arrives before you have run anything.
 
@@ -1059,14 +1197,11 @@ SELECT pg_size_pretty(sum(mf.file_size_bytes))                   AS originals_co
  WHERE v.processing_status IN ('processing', 'ready');"
 ```
 
-`originals_counted_after_upgrade` is the figure the cap will be enforced against once the new API starts, and `added_by_the_trash` is how much of it is new. If that figure is close to your limit, raise the limit **before** you upgrade. Deleting something is not a remedy any more: the figure stays where it is until the retention collector reclaims the objects, 30 days after the delete by default (`SOFT_DELETE_RETENTION_DAYS`) and never with `SOFT_DELETE_RETENTION_DAYS=0`, which switches the collector off. `POST /admin/purge` uses the same cutoff.
+`originals_counted_after_upgrade` is the figure the cap will be enforced against once the new API starts, and `added_by_the_trash` is how much of it is new. If that figure is close to your limit, raise the limit **before** you upgrade. Soft deletion alone does not make room: the figure stays where it is until the objects are reclaimed. The retention collector does that 30 days after the delete by default (`SOFT_DELETE_RETENTION_DAYS`), and never with `SOFT_DELETE_RETENTION_DAYS=0`, which switches the collector off. `POST /admin/purge` uses the same cutoff. After the upgrade, an administrator can reclaim trashed items at once from Settings → Instance → Storage → Trash with Delete permanently or Empty trash, whatever the retention setting. These actions refuse while a selected version is still uploading or being processed, judged by its status and last upload activity; wait for active work to finish before reclaiming it. A version inside a deleted file or project that stays in processing is marked failed by the hourly stuck-processing sweep once no transcode attempt has started on it for `STUCK_PROCESSING_TIMEOUT_HOURS`, which ends the refusal. With `STALE_UPLOAD_TIMEOUT_HOURS` or `STUCK_PROCESSING_TIMEOUT_HOURS` at 0 or less, abandoned work is not reclaimed either, and the message names the setting.
 
 **2. Upgrade, with the maintenance worker recreated alongside the API.** The backfill is a new Celery task on the `maintenance` queue, and a worker still running the old code does not know it: the worker rejects a queued backfill and that run is lost, and recreating the worker afterwards does not bring it back. If you triggered it too early, trigger it again once the worker is recreated.
 
-```bash
-git pull origin main
-docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
-```
+Update as described in [Updating](#updating): with the published images, download the compose files again, then `pull` and `up -d`; from source, `git pull` on your `stable` clone and `up -d --build`. Either way `up -d` recreates every changed service together, the maintenance worker with the API.
 
 The migration (`f4b9c2a7d105`) adds a nullable `media_files.derived_size_bytes` and a unique constraint on `media_files.version_id`. It runs in one transaction, so if your database somehow holds two media files for one version it names them, changes nothing at all and tells you which row to keep.
 
@@ -1091,7 +1226,7 @@ curl -fsS https://your-freeframe.example/api/admin/storage \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-A 202 means enqueued, not finished, and calling it twice does not run it twice. Read the overview again until `unmeasured_files` reaches 0. Without the API, the same three numbers from `psql`:
+A 202 means enqueued, not finished. Calling it again is harmless: two runs never overlap, and a run only measures what is still unmeasured. Read the overview again until `unmeasured_files` reaches 0. Without the API, the same three numbers from `psql`:
 
 ```bash
 docker compose --env-file .env.prod -f docker-compose.prod.yml exec postgres \
@@ -1121,7 +1256,37 @@ How much the transcode output adds depends entirely on your media. Measured on 1
 2. **Backup the database** — `pg_dump` before updating (see [Backups](#backups))
 3. **Pull and rebuild**: published images: download the compose files again, then `docker compose pull && docker compose up -d`; from source: `git pull && docker compose up -d --build`
 4. **Verify** — check `/health`, test login, spot-check a share link
-5. **Rollback if needed**: published images: set `FREEFRAME_VERSION=1.x.x` in `.env.prod` (no leading `v`), then `docker compose pull && docker compose up -d`; from source: `git checkout v1.x.x && docker compose up -d --build`
+5. **Rollback if needed**: put the database back first when the new release added migrations (see [Rolling back to an earlier release](#rolling-back-to-an-earlier-release)), then, with published images, set `FREEFRAME_VERSION=1.x.x` in `.env.prod` (no leading `v`) and `docker compose pull && docker compose up -d`; from source: `git checkout v1.x.x && docker compose up -d --build`
+
+### Rolling back to an earlier release
+
+An older API does not start on a database that a newer release has migrated: it stops with `Can't locate revision identified by '...'`. Put the database back first, in one of two ways.
+
+**Restore the backup you took before upgrading.** Follow [Database Backup](#database-backup): stop everything, recreate the database empty, restore, then set `FREEFRAME_VERSION` (or check out the older tag) and start. Anything written since the upgrade is lost.
+
+**Or migrate the database down while still on the new release.** This keeps what was written since the upgrade, minus what the older release cannot hold. For v1.24.x back to v1.23.x:
+
+```bash
+docker compose --env-file .env.prod -f docker-compose.prod.yml run --rm --no-deps api \
+  sh -c "cd /workspace/apps/api && alembic downgrade 9d2e5b7c41a8-1 && alembic upgrade f236700f0707"
+```
+
+Then set `FREEFRAME_VERSION=1.23.1` (or check out `v1.23.1`) and `up -d`. Run both commands as written: `alembic downgrade f236700f0707` on its own leaves one of v1.24.0's migrations applied, and the v1.23.x API refuses to start on the database. If uploads of files that are not media were allowed, first hard-delete every `assets` row with `asset_type = 'file'` and every `media_files` row with `file_type = 'file'`; v1.23.x cannot read them. The downgrade forgets which version was set as an asset's current version, which thumbnails were chosen, and the share link defaults.
+
+For v1.23.x back to v1.22.x:
+
+```bash
+docker compose --env-file .env.prod -f docker-compose.prod.yml run --rm --no-deps api \
+  sh -c "cd /workspace/apps/api && alembic downgrade c5d1f3a7b9e2"
+```
+
+Give it the same `-f` files you start FreeFrame with, then set `FREEFRAME_VERSION=1.22.2` (or check out `v1.22.2`) and `up -d`. Going from v1.23.x to v1.22.x this deletes verdicts given by share-link visitors, turns Changes needed into Rejected, and drops short share codes, so `/s/` links stop working.
+
+Either way:
+
+- Files reclaimed after the upgrade (Empty trash, Delete permanently, the retention collector) are gone from the bucket and do not come back with the database. If you may need to roll back, hold off reclaiming until the upgrade has settled, or restore the bucket from its own backup too.
+- Over HTTPS everyone signs in again, because an older web app does not read the newer sign-in cookie.
+- With the installer, `sudo freeframe rollback` covers only an update that did not come up. After a successful update it says there is nothing to roll back, and going back is not automated yet; keep the backup the update took (listed by `sudo freeframe restore`).
 
 ---
 

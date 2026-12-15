@@ -4,6 +4,7 @@ import os
 import asyncio
 import json
 import logging
+from datetime import datetime, timezone
 
 # Ensure the workspace root is on the path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))))
@@ -15,6 +16,7 @@ from ..database import SessionLocal
 from ..models.asset import AssetVersion, MediaFile, ProcessingStatus, AssetType
 from ..models.asset import Asset
 from ..services.s3_service import get_s3_client
+from ..services.versions import newer_version_ready
 from ..config import settings
 
 log = logging.getLogger("celery.transcode")
@@ -48,10 +50,34 @@ def process_asset(self, asset_id: str, version_id: str):
         if not media_file:
             version.processing_status = ProcessingStatus.failed
             db.commit()
+            _notify_webhook("transcode_failed", asset_id, version_id)
             return
 
-        # Reset to processing status before each attempt
+        if asset.asset_type == AssetType.file:
+            # A file that is not media is never transcoded: /upload/complete
+            # marks it ready and does not dispatch it. One that arrives here
+            # anyway (a stray redispatch, or a non-discard /upload/abort after
+            # the object was assembled) is finished the same way, without a
+            # read of the source and without an output prefix: no derived
+            # files, the requeue counter cleared, and the event pages refresh
+            # on. No webhook, as from /upload/complete: nothing was transcoded.
+            if media_file.derived_size_bytes is None:
+                media_file.derived_size_bytes = 0
+            version.processing_status = ProcessingStatus.ready
+            db.commit()
+            from .cleanup_tasks import _clear_stuck_requeue_attempts
+            _clear_stuck_requeue_attempts(version.id)
+            _publish_event(str(asset.project_id), "transcode_complete", {
+                "asset_id": asset_id,
+                "version_id": version_id,
+            })
+            return
+
+        # Reset to processing status before each attempt, and mark when the
+        # attempt started: the stuck-processing sweep ages the version from
+        # this, so a retry chain still running is not taken for a stuck one.
         version.processing_status = ProcessingStatus.processing
+        version.last_activity_at = datetime.now(timezone.utc)
         db.commit()
 
         output_prefix = f"processed/{asset.project_id}/{asset_id}/{version_id}"
@@ -78,13 +104,17 @@ def process_asset(self, asset_id: str, version_id: str):
 
             _record_derived_size(db, media_file, output_prefix)
             version.processing_status = ProcessingStatus.ready
+            newer_version_ready(db, version)
             db.commit()
+            from .cleanup_tasks import _clear_stuck_requeue_attempts
+            _clear_stuck_requeue_attempts(version.id)
 
             # Publish SSE event (best-effort)
             _publish_event(str(asset.project_id), "transcode_complete", {
                 "asset_id": asset_id,
                 "version_id": version_id,
             })
+            _notify_webhook("transcode_complete", asset_id, version_id)
 
         except Exception as exc:
             def _record_failure() -> None:
@@ -99,6 +129,7 @@ def process_asset(self, asset_id: str, version_id: str):
                     "version_id": version_id,
                     "error": redact_presigned_urls(str(exc)),
                 })
+                _notify_webhook("transcode_failed", asset_id, version_id)
 
             # `failed` is written only when nothing more is coming. Writing it
             # before every retry made the version oscillate
@@ -318,6 +349,16 @@ def _publish_event(project_id: str, event_type: str, payload: dict):
     return event_service.publish_sync(project_id, event_type, payload)
 
 
+def _notify_webhook(event: str, asset_id: str, version_id: str) -> None:
+    """Hand the event to the webhook queue. Best effort, like the SSE publish:
+    nothing here may fail or hold a transcode that has already finished."""
+    try:
+        from .webhook_tasks import enqueue_webhook
+        enqueue_webhook(event, asset_id, version_id)
+    except Exception:
+        log.warning("Could not queue the %s webhook for version %s", event, version_id, exc_info=True)
+
+
 def _eligible_media_rows(db):
     """Rows the #124 backfill still needs: (MediaFile, asset_type) pairs."""
     return (
@@ -345,6 +386,7 @@ def backfill_media_metadata(self):
         _PRIMARY_VIDEO_STREAM,
         parse_probe_metadata,
     )
+    from packages.transcoder.input_policy import upload_input_args
     from packages.transcoder.redact import redact_presigned_urls
 
     db = SessionLocal()
@@ -360,7 +402,10 @@ def backfill_media_metadata(self):
                     Params={"Bucket": settings.s3_bucket, "Key": media_file.s3_key_raw},
                     ExpiresIn=3600,
                 )
-                cmd = ["ffprobe", "-v", "error", "-print_format", "json", "-show_format"]
+                cmd = [
+                    "ffprobe", "-v", "error", "-print_format", "json",
+                    *upload_input_args(), "-show_format",
+                ]
                 if asset_type == AssetType.video:
                     cmd += ["-show_streams", "-select_streams", _PRIMARY_VIDEO_STREAM]
                 probe = subprocess.run(cmd + [url], capture_output=True, text=True, timeout=300)

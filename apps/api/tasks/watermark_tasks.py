@@ -31,6 +31,7 @@ def apply_watermark(
     """Burn a text watermark into a video/image asset and upload the result to S3."""
     from ..services.s3_service import get_s3_client, put_object
     from packages.transcoder.ffmpeg_transcoder import get_cpu_budget, thread_plan
+    from packages.transcoder.input_policy import upload_input_args
 
     db = SessionLocal()
     try:
@@ -41,17 +42,10 @@ def apply_watermark(
         if not asset:
             return
 
-        # Find the first media file for this asset (via latest version)
-        from ..models.asset import AssetVersion
-        latest_version = (
-            db.query(AssetVersion)
-            .filter(
-                AssetVersion.asset_id == asset.id,
-                AssetVersion.deleted_at.is_(None),
-            )
-            .order_by(AssetVersion.version_number.desc())
-            .first()
-        )
+        # Find the first media file for this asset (via its current version:
+        # the one set as current, else the newest)
+        from ..services.versions import current_version
+        latest_version = current_version(db, asset.id)
         if not latest_version:
             return
 
@@ -97,6 +91,7 @@ def apply_watermark(
                 vf_filters.append("pad=ceil(iw/2)*2:ceil(ih/2)*2")
                 cmd = [
                     "ffmpeg", "-y",
+                    *upload_input_args(local=True),
                     "-i", local_path,
                     "-vf", ",".join(vf_filters),
                 ]

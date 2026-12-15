@@ -1,7 +1,25 @@
 from celery import Celery
 from celery.schedules import crontab
+from celery.signals import worker_process_init
 from kombu import Queue
 from kombu.exceptions import OperationalError
+
+
+@worker_process_init.connect
+def _reset_db_pool_after_fork(**_kwargs):
+    """Give each prefork child its own database connections.
+
+    The pool is created in the parent, and any connection it already holds is
+    copied into every forked child, where two processes would then share one
+    socket. dispose(close=False) drops the inherited connections without closing
+    them (closing would tear down the parent's) so the child opens fresh ones.
+    This is SQLAlchemy's documented pattern for multiprocessing.
+    """
+    try:
+        from ..database import engine
+    except ImportError:
+        from database import engine
+    engine.dispose(close=False)
 
 try:
     from ..config import settings
@@ -19,6 +37,7 @@ celery_app = Celery(
         "apps.api.tasks.email_tasks",
         "apps.api.tasks.cleanup_tasks",
         "apps.api.tasks.storage_tasks",
+        "apps.api.tasks.webhook_tasks",
     ],
 )
 
@@ -44,6 +63,7 @@ celery_app.conf.update(
         Queue("email_high"),   # Magic codes, invites - immediate
         Queue("email_low"),    # Mentions, comments - can be delayed
         Queue("maintenance"),  # Housekeeping - long, I/O heavy, latency-insensitive
+        Queue("webhooks"),     # Outgoing webhook deliveries - retried, can wait
     ),
     task_default_queue="default",
     # Route tasks to queues.
@@ -65,6 +85,10 @@ celery_app.conf.update(
         # is a full FFmpeg re-encode, so it belongs with the other transcoding
         # work rather than behind an hour-long bucket sweep.
         "apply_watermark": {"queue": "transcoding"},
+        # Its own queue, consumed by the `webhook_worker` service alone, so a slow
+        # or dead endpoint never holds a transcode, an email, or a housekeeping
+        # slot and the queue can be scaled apart.
+        "apps.api.tasks.webhook_tasks.*": {"queue": "webhooks"},
         "apps.api.tasks.email_tasks.send_magic_code_email": {"queue": "email_high"},
         "apps.api.tasks.email_tasks.send_invite_email": {"queue": "email_high"},
         "apps.api.tasks.email_tasks.send_mention_email": {"queue": "email_low"},

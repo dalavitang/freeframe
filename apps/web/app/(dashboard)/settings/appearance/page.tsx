@@ -5,6 +5,7 @@ import { Monitor, Moon, Sun, Check } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { cn } from '@/lib/utils'
 import { useThemeStore, type Theme } from '@/stores/theme-store'
+import { useBranding } from '@/components/shared/branding-provider'
 
 type ThemeLabelKey = 'themeDark' | 'themeLight' | 'themeSystem'
 type ThemeDescriptionKey = 'darkDescription' | 'lightDescription' | 'systemDescription'
@@ -41,19 +42,20 @@ export default function AppearancePage() {
   const t = useTranslations('appearanceSettings')
   const ta = useTranslations('appearance')
   const { theme, setTheme } = useThemeStore()
+  const { orgName } = useBranding()
 
   return (
     <div className="p-6 max-w-2xl">
       <div className="mb-6">
-        <h1 className="text-lg font-semibold text-text-primary">{ta('title')}</h1>
+        <h2 className="text-lg font-semibold text-text-primary">{ta('title')}</h2>
         <p className="text-sm text-text-tertiary mt-1">
-          {t('subtitle')}
+          {t('subtitle', { orgName })}
         </p>
       </div>
 
       {/* Theme selector */}
       <div className="space-y-3">
-        <h2 className="text-sm font-medium text-text-primary">{ta('theme')}</h2>
+        <h3 className="text-sm font-medium text-text-primary">{ta('theme')}</h3>
         <div className="grid grid-cols-3 gap-3">
           {themes.map((item) => {
             const Icon = item.icon
@@ -117,7 +119,7 @@ export default function AppearancePage() {
 
                 {/* Active indicator */}
                 {isActive && (
-                  <div className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-white">
+                  <div className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-accent-foreground">
                     <Check className="h-3 w-3" />
                   </div>
                 )}

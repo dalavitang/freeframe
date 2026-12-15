@@ -115,9 +115,9 @@ export default function NotificationsPage() {
           <Bell className="h-5 w-5 text-text-primary" />
         </div>
         <div className="flex-1">
-          <h1 className="text-lg font-semibold text-text-primary">
+          <h2 className="text-lg font-semibold text-text-primary">
             {tl("notifications")}
-          </h1>
+          </h2>
           <p className="text-sm text-text-secondary">
             {t("subtitle")}
           </p>
@@ -155,7 +155,7 @@ export default function NotificationsPage() {
 
       {/* Comments Section */}
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold text-text-primary">{t("comments")}</h2>
+        <h3 className="text-sm font-semibold text-text-primary">{t("comments")}</h3>
         <div className="space-y-3">
           {commentNotificationIds.map((id) => (
             <div
@@ -163,9 +163,9 @@ export default function NotificationsPage() {
               className="flex items-center justify-between p-3 rounded-lg border border-border bg-bg-secondary"
             >
               <div>
-                <h3 className="text-sm font-medium text-text-primary">
+                <h4 className="text-sm font-medium text-text-primary">
                   {t(titleKeys[id])}
-                </h3>
+                </h4>
                 <p className="text-xs text-text-tertiary mt-0.5">
                   {t(descriptionKeys[id])}
                 </p>
@@ -186,7 +186,7 @@ export default function NotificationsPage() {
 
       {/* Assets Section */}
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold text-text-primary">{t("assets")}</h2>
+        <h3 className="text-sm font-semibold text-text-primary">{t("assets")}</h3>
         <div className="space-y-3">
           {assetNotificationIds.map((id) => (
             <div
@@ -194,9 +194,9 @@ export default function NotificationsPage() {
               className="flex items-center justify-between p-3 rounded-lg border border-border bg-bg-secondary"
             >
               <div>
-                <h3 className="text-sm font-medium text-text-primary">
+                <h4 className="text-sm font-medium text-text-primary">
                   {t(titleKeys[id])}
-                </h3>
+                </h4>
                 <p className="text-xs text-text-tertiary mt-0.5">
                   {t(descriptionKeys[id])}
                 </p>

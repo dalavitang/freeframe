@@ -1,6 +1,7 @@
 // ─── Enums ───────────────────────────────────────────────────────────────────
 
-export type AssetType = "image" | "image_carousel" | "audio" | "video";
+/** `file` is anything that is not media: stored and downloaded, never transcoded. */
+export type AssetType = "image" | "image_carousel" | "audio" | "video" | "file";
 
 export type AssetStatus = "draft" | "in_review" | "approved" | "rejected" | "archived";
 
@@ -29,7 +30,7 @@ export type ActivityAction =
   | "approved"
   | "rejected";
 
-export type FileType = "image" | "audio" | "video" | "document";
+export type FileType = "image" | "audio" | "video" | "document" | "file";
 
 export type MetadataFieldType = "text" | "number" | "date" | "select" | "multi_select";
 
@@ -39,7 +40,9 @@ export type WatermarkContent = "email" | "name" | "custom_text";
 
 export type ViewerLayout = "grid" | "reel";
 
-export type ApprovalStatus = "approved" | "rejected" | "pending";
+/** What a reviewer can say about a version. Mirrors the API's `VerdictValue`;
+ *  `pending` is not a verdict and is never sent or returned. */
+export type VerdictValue = "approved" | "changes_requested" | "rejected";
 
 // ─── Core Entities ────────────────────────────────────────────────────────────
 
@@ -61,6 +64,17 @@ export interface User {
 export interface InstanceSettings {
   storage_limit_bytes: number;
   storage_used_bytes: number;
+  /**
+   * For every member. Whether files that are not media may be uploaded; they
+   * are stored and downloaded as uploaded, and only media is transcoded.
+   */
+  allow_non_media_uploads?: boolean;
+  /**
+   * For every member. What the create dialog starts a new share link on: the
+   * values an admin saved under Settings → Instance → Share link defaults, or
+   * the built-in ones. Absent only from an older server.
+   */
+  share_link_defaults?: ShareLinkDefaults;
   /** Admins only. 0 sizes upload parts from each file; anything else is fixed. */
   upload_part_size_bytes?: number;
   /** Admins only. Whether people outside a project may download originals. */
@@ -83,6 +97,127 @@ export interface InstanceSettings {
    * the UI then says so.
    */
   compression_level_effective?: number;
+}
+
+// ─── The admin Storage tab ────────────────────────────────────────────────────
+//
+// One figure per row. `total_bytes` is the originals plus the derived output
+// that has actually been measured (renditions and HLS segments, the single-file
+// download, poster thumbnails, audio waveforms). The split between the two
+// stays on the server: a storage page answers how big a thing is, not how its
+// bytes are apportioned.
+
+export interface StorageSummary {
+  used_bytes: number;
+  /** null when the instance has no storage limit set. There is no capacity to
+   *  read then, so the header says what is used rather than inventing a
+   *  denominator. */
+  capacity_bytes: number | null;
+  free_bytes: number | null;
+  unmeasured_files: number;
+  /** Bytes still held by things in the trash, not yet reclaimed. */
+  trash_bytes: number;
+  retention_days: number;
+}
+
+export interface StorageProjectRow {
+  project_id: string;
+  name: string;
+  total_bytes: number;
+}
+
+export interface StorageOverview {
+  summary: StorageSummary;
+  projects: StorageProjectRow[];
+  /** How many projects hold bytes in total; `projects` is the largest `limit`
+   *  of them. The summary is always instance-wide. */
+  project_count: number;
+  limit: number;
+}
+
+export interface StorageVersionRow {
+  version_id: string;
+  version_number: number;
+  total_bytes: number;
+  /** The file's newest version. It can only be deleted together with the whole
+   *  file; the server refuses it either way, this just lets the row say so. */
+  is_latest: boolean;
+}
+
+export interface StorageAssetRow {
+  asset_id: string;
+  name: string;
+  total_bytes: number;
+  versions: StorageVersionRow[];
+}
+
+export interface StorageProjectFiles {
+  project_id: string;
+  name: string;
+  assets: StorageAssetRow[];
+}
+
+export interface AdminDeleteResponse {
+  deleted_projects: number;
+  deleted_assets: number;
+  deleted_versions: number;
+  freed_bytes: number;
+  retention_days: number;
+  restorable_until: string | null;
+}
+
+export interface TrashProjectRow {
+  project_id: string;
+  name: string;
+  deleted_at: string | null;
+  days_left: number | null;
+  /** What deleting this one entry for good would free. */
+  total_bytes: number | null;
+}
+
+export interface TrashAssetRow {
+  asset_id: string;
+  name: string;
+  project_id: string;
+  project_name: string;
+  deleted_at: string | null;
+  days_left: number | null;
+  blocked_by_project: boolean;
+  /** null while the project above it is in the trash: those bytes are counted
+   *  on the project's row, and this entry has no delete of its own. */
+  total_bytes: number | null;
+}
+
+export interface TrashVersionRow {
+  version_id: string;
+  version_number: number;
+  asset_id: string;
+  asset_name: string;
+  project_id: string;
+  project_name: string;
+  deleted_at: string | null;
+  days_left: number | null;
+  blocked_by_parent: boolean;
+  /** null while a parent is in the trash, for the reason above. */
+  total_bytes: number | null;
+}
+
+export interface TrashOverview {
+  retention_days: number;
+  /** What emptying the whole trash would free. */
+  total_bytes: number;
+  projects: TrashProjectRow[];
+  assets: TrashAssetRow[];
+  versions: TrashVersionRow[];
+}
+
+export interface AdminPurgeResponse {
+  purged_projects: number;
+  purged_assets: number;
+  purged_versions: number;
+  freed_bytes: number;
+  s3_deletes: number;
+  s3_failures: number;
 }
 
 export interface Team {
@@ -151,6 +286,8 @@ export interface Asset {
   deleted_at: string | null;
   /** Comments on the latest version, replies included, as its comment panel shows them. */
   comment_count?: number;
+  /** Verdicts on the latest version, from team listings, which send zeros rather than null. */
+  verdict_summary?: VerdictSummary | null;
 }
 
 export interface AssetVersion {
@@ -164,12 +301,34 @@ export interface AssetVersion {
   /** When the upload last moved; see `mergeHistoryAssets`. */
   last_activity_at?: string | null;
   files?: MediaFile[];
+  /**
+   * Whether this is the version share links and the review page open with:
+   * the one set as current, else the newest ready one. Only
+   * `GET /assets/{id}/versions` says; elsewhere it is absent.
+   */
+  is_current?: boolean | null;
+}
+
+/** A version deleted on its own that can still be restored (`GET /assets/{id}/deleted-versions`). */
+export interface DeletedAssetVersion {
+  id: string;
+  asset_id: string;
+  version_number: number;
+  processing_status: AssetVersionStatus;
+  created_by: string;
+  created_at: string;
+  deleted_at: string;
+  /** When the retention purge may take it; null while the purge is off. */
+  restorable_until: string | null;
 }
 
 /** Backend returns AssetResponse with latest_version embedded */
 export interface AssetResponse extends Asset {
   latest_version: AssetVersion | null;
   thumbnail_url: string | null;
+  /** The signed-in user's own newest version of the asset, which need not be
+   *  `latest_version`. Only `/me/assets?filter=uploaded` sets it. */
+  uploaded_version?: AssetVersion | null;
 }
 
 export interface MediaFile {
@@ -182,6 +341,8 @@ export interface MediaFile {
   s3_key_raw: string | null;
   s3_key_processed: string | null;
   s3_key_thumbnail: string | null;
+  /** Whether someone chose this version's thumbnail (#703). Absent from an older server. */
+  has_custom_thumbnail?: boolean;
   width: number | null;
   height: number | null;
   duration_seconds: number | null;
@@ -225,7 +386,8 @@ export interface CommentAuthor {
 export interface GuestAuthor {
   id: string;
   name: string;
-  email?: string;
+  // Null on a share link's responses; only routes behind asset access carry it.
+  email?: string | null;
 }
 
 export interface Comment {
@@ -275,15 +437,33 @@ export interface CommentReaction {
 
 // ─── Approvals & Sharing ──────────────────────────────────────────────────────
 
-export interface Approval {
+/** One verdict on one version, as GET .../verdicts returns it. No email, ever. */
+export interface Verdict {
   id: string;
-  asset_id: string;
   version_id: string;
-  user_id: string;
-  status: ApprovalStatus;
+  status: VerdictValue;
   note: string | null;
   created_at: string;
-  deleted_at: string | null;
+  updated_at: string;
+  who: {
+    /** `team` is a live project member; everyone else is `external`. */
+    kind: "team" | "external";
+    name: string;
+    avatar_url: string | null;
+    avatar_color: string | null;
+    /** A share-link guest with no account, as opposed to a signed-in non-member. */
+    is_guest: boolean;
+  };
+  /** The share link's title when the verdict was given, kept after the link is gone. */
+  via_link_title: string | null;
+  is_mine: boolean;
+}
+
+/** Verdicts per value on a version; team asset listings always send it. */
+export interface VerdictSummary {
+  approved: number;
+  changes_requested: number;
+  rejected: number;
 }
 
 export interface ShareLinkAppearance {
@@ -300,12 +480,27 @@ export interface ShareLinkAppearance {
   show_card_info: boolean
 }
 
+/**
+ * What a new share link starts on (#704). A link's appearance without the
+ * accent colour, which the instance and project branding already cover, plus
+ * permission, downloads and an expiry in days after creation. Copied into a
+ * link when it is created; changing them leaves existing links alone.
+ */
+export interface ShareLinkDefaults {
+  permission: SharePermission
+  allow_download: boolean
+  /** Days after creation; absent or null means no expiry. */
+  expires_in_days?: number | null
+  appearance: Omit<ShareLinkAppearance, "accent_color">
+}
+
 export interface ShareLink {
   id: string;
   asset_id: string | null;
   folder_id: string | null;
   project_id: string | null;
   token: string;
+  short_code?: string | null;
   title: string;
   description: string | null;
   created_by: string;
@@ -337,6 +532,7 @@ export interface AssetShare {
 export interface ShareLinkListItem {
   id: string
   token: string
+  short_code?: string | null
   title: string
   description: string | null
   is_enabled: boolean
@@ -375,6 +571,8 @@ export interface FolderShareAssetItem {
   thumbnail_url: string | null
   file_size: number | null
   duration_seconds: number | null
+  /** Only for a file that is not media: its extension, lower case, no dot. */
+  file_extension?: string | null
   comment_count: number
   version_count?: number
   created_by_name: string | null
@@ -469,6 +667,8 @@ export interface Notification {
   actor_name: string | null;
   actor_is_guest?: boolean;
   comment_preview: string | null;
+  /** The verdict value on approval notifications. */
+  detail?: string | null;
   project_id: string | null;
 }
 
@@ -570,13 +770,13 @@ export interface MagicCodeResponse {
 
 export interface VerifyCodeResponse {
   access_token: string;
-  refresh_token: string;
+  refresh_token?: string;
   token_type: string;
   needs_password: boolean;
 }
 
 export interface AuthTokens {
   access_token: string;
-  refresh_token: string;
+  refresh_token?: string;
   token_type: string;
 }

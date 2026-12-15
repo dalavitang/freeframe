@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { createPortal } from 'react-dom'
-import { Pause, Play, RotateCcw } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { cn, formatTimecode } from '@/lib/utils'
 import { frameStep, markerPosition, type SideTiming } from '@/lib/compare-time'
@@ -26,6 +26,8 @@ interface CompareScrubberProps {
   fps?: number | null
   onToggle(): void
   onSeek(t: number): void
+  /** Step both versions one frame back (-1) or forward (1). Buttons hidden without it. */
+  onStepFrame?(dir: -1 | 1): void
   markersA: ScrubberMarker[]
   markersB: ScrubberMarker[]
   timingA: SideTiming
@@ -179,7 +181,7 @@ function OffsetStepper({ side, label, offset, fps, onOffsetChange }: {
 export function CompareScrubber(props: CompareScrubberProps) {
   const tc = useTranslations('compare')
   const tp = useTranslations('players')
-  const { t, total, isPlaying, fps, onToggle, onSeek, markersA, markersB, timingA, timingB, onMarkerClick, onOffsetChange, labelA, labelB, onResetOffsets } = props
+  const { t, total, isPlaying, fps, onToggle, onSeek, onStepFrame, markersA, markersB, timingA, timingB, onMarkerClick, onOffsetChange, labelA, labelB, onResetOffsets } = props
   const trackRef = React.useRef<HTMLDivElement>(null)
   const activePointerIdRef = React.useRef<number | null>(null)
   const [isDragging, setIsDragging] = React.useState(false)
@@ -244,14 +246,38 @@ export function CompareScrubber(props: CompareScrubberProps) {
 
   return (
     <div className="flex items-center gap-4 border-t border-border bg-bg-primary px-4 py-2">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-label={isPlaying ? tp('pause') : tp('play')}
-        className="flex h-8 w-8 items-center justify-center rounded-md text-text-secondary hover:bg-bg-hover hover:text-text-primary"
-      >
-        {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-      </button>
+      <div className="flex items-center gap-0.5">
+        {onStepFrame && (
+          <button
+            type="button"
+            onClick={() => onStepFrame(-1)}
+            aria-label={tp('previousFrame')}
+            title={tp('previousFrameHint')}
+            className="flex h-8 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-bg-hover hover:text-text-primary"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={isPlaying ? tp('pause') : tp('play')}
+          className="flex h-8 w-8 items-center justify-center rounded-md text-text-secondary hover:bg-bg-hover hover:text-text-primary"
+        >
+          {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+        </button>
+        {onStepFrame && (
+          <button
+            type="button"
+            onClick={() => onStepFrame(1)}
+            aria-label={tp('nextFrame')}
+            title={tp('nextFrameHint')}
+            className="flex h-8 w-7 items-center justify-center rounded-md text-text-secondary hover:bg-bg-hover hover:text-text-primary"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        )}
+      </div>
 
       <div className="relative flex-1 py-6">
         {/* Track — handlers live here; the invisible hit-area extension below

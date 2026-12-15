@@ -255,15 +255,15 @@ export function BrandingTab() {
   }
 
   return (
-    // No heading of its own: this renders under the Admin Dashboard header as a
-    // sub-tab, the same way InstanceSettingsTab does.
+    // No heading of its own: the Instance page above it names the section, the
+    // same way it does for InstanceSettingsTab.
     <div className="max-w-5xl space-y-10">
       <BrandingPreview />
 
       {/* ── Identity: the two single-value settings, side by side rather than
              as two more full-width cards in the stack ── */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-text-primary">{t('identity')}</h2>
+        <h3 className="text-sm font-semibold text-text-primary">{t('identity')}</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2 rounded-lg border border-border bg-bg-secondary p-4">
             <div>
@@ -343,7 +343,7 @@ export function BrandingTab() {
 
       {/* ── Section: Logos & Icons ── */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-text-primary">{t('logosAndIcons')}</h2>
+        <h3 className="text-sm font-semibold text-text-primary">{t('logosAndIcons')}</h3>
         <p className="-mt-1 text-sm text-text-secondary">
           {t('logosIntro')}
         </p>
@@ -440,7 +440,7 @@ export function BrandingTab() {
       {/* ── Attribution: one switch, so it reads as a row rather than another
              full section competing with the ones that hold real work ── */}
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-text-primary">{t('attribution')}</h2>
+        <h3 className="text-sm font-semibold text-text-primary">{t('attribution')}</h3>
         <div className="flex items-center justify-between gap-6 rounded-lg border border-border bg-bg-secondary p-4">
           <div className="min-w-0">
             <p className="text-sm font-medium text-text-primary">

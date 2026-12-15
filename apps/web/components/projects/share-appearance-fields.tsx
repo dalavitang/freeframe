@@ -170,9 +170,11 @@ export function HexColorField({
  * A single-asset link opens straight into the viewer, which reads only the
  * theme and accent, so `kind="asset"` shows just those two.
  *
- * One component for both places that edit it — the create dialog and the
- * link panel's Settings > Appearance — so the two can't drift. The caller owns
- * the appearance and merges every patch it is handed.
+ * One component for every place that edits it — the create dialog, the link
+ * panel's Settings > Appearance and the instance's Share link defaults — so
+ * they can't drift. The caller owns the appearance and merges every patch it
+ * is handed. The defaults leave the accent out (`showAccent={false}`): the
+ * instance and project branding colour already covers it (#704).
  */
 export function ShareAppearanceFields({
   appearance,
@@ -180,6 +182,7 @@ export function ShareAppearanceFields({
   onUseCurrentView,
   kind = 'collection',
   showLanguage = true,
+  showAccent = true,
 }: {
   appearance: ShareLinkAppearance
   onChange: (patch: Partial<ShareLinkAppearance>) => void
@@ -193,6 +196,7 @@ export function ShareAppearanceFields({
   kind?: 'asset' | 'collection'
   /** The create dialog puts the language next to Visibility; its Appearance block hides it. */
   showLanguage?: boolean
+  showAccent?: boolean
 }) {
   const t = useTranslations('appearance')
   const isCollection = kind === 'collection'
@@ -306,12 +310,14 @@ export function ShareAppearanceFields({
           value={appearance.theme === 'light' ? 'light' : 'dark'}
           onChange={(theme) => onChange({ theme })}
         />
-        <HexColorField
-          label="Accent Color"
-          name="accent colour"
-          value={appearance.accent_color}
-          onChange={(accent_color) => onChange({ accent_color })}
-        />
+        {showAccent && (
+          <HexColorField
+            label="Accent Color"
+            name="accent colour"
+            value={appearance.accent_color}
+            onChange={(accent_color) => onChange({ accent_color })}
+          />
+        )}
         {isCollection && (
           <ToggleRow
             label="Open in Viewer"

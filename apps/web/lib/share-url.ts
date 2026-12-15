@@ -12,8 +12,9 @@ export function sharePageUrl(
   token: string,
   language?: ShareLinkLanguage | null,
   origin?: string,
+  shortCode?: string | null,
 ): string {
-  const path = withBasePath(`/share/${token}`)
+  const path = withBasePath(shortCode ? `/s/${shortCode}` : `/share/${token}`)
   const base = origin ? `${origin}${path}` : path
   return language === 'en' || language === 'zh' ? `${base}?lang=${language}` : base
 }
