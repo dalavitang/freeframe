@@ -172,6 +172,29 @@ export function InstanceSettingsTab() {
     }
   };
 
+  // Whether an asset link's preview in a chat app shows the asset's thumbnail.
+  // On unless an admin turned it off, so an absent value reads as on.
+  const [pendingPreviewThumbs, setPendingPreviewThumbs] = React.useState<boolean | null>(null);
+  const [previewThumbsError, setPreviewThumbsError] = React.useState("");
+  const [previewThumbsSaved, flashPreviewThumbsSaved] = useSavedFlash();
+  const previewThumbs = pendingPreviewThumbs ?? data?.share_preview_thumbnails !== false;
+
+  const handlePreviewThumbsChange = async (checked: boolean) => {
+    setPendingPreviewThumbs(checked);
+    setPreviewThumbsError("");
+    try {
+      const updated = await api.put<InstanceSettings>("/instance/settings", {
+        share_preview_thumbnails: checked,
+      });
+      mutate("/instance/settings", updated, { revalidate: false });
+      flashPreviewThumbsSaved();
+    } catch (err: unknown) {
+      setPreviewThumbsError(err instanceof Error ? err.message : "Failed to save");
+    } finally {
+      setPendingPreviewThumbs(null);
+    }
+  };
+
   const savePartSize = async (bytes: number) => {
     const updated = await api.put<InstanceSettings>("/instance/settings", {
       upload_part_size_bytes: bytes,
@@ -677,7 +700,39 @@ export function InstanceSettingsTab() {
       <ShareLinkDefaultsSection />
 
       <section className="space-y-4">
-<h3 className="text-sm font-semibold text-text-primary">{t('sectionSignIn')}</h3>
+        <h3 className="text-sm font-semibold text-text-primary">{t('sectionLinkPreviews')}</h3>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <label
+              htmlFor="share-preview-thumbnails"
+              className="flex cursor-pointer items-center gap-2 text-sm font-medium text-text-secondary"
+            >
+              {/* disabled while saving, so two quick changes can't land out of order */}
+              <input
+                id="share-preview-thumbnails"
+                type="checkbox"
+                checked={previewThumbs}
+                onChange={(e) => handlePreviewThumbsChange(e.target.checked)}
+                disabled={!data || pendingPreviewThumbs !== null}
+                aria-describedby="share-preview-thumbnails-help"
+                className="h-4 w-4 cursor-pointer rounded border-border accent-accent focus:outline-none focus-visible:ring-1 focus-visible:ring-border-focus disabled:cursor-not-allowed disabled:opacity-50"
+              />
+              {t('sharePreviewThumbsLabel')}
+            </label>
+            {previewThumbsSaved && <SavedMark />}
+          </div>
+          {previewThumbsError ? (
+            <p className="text-xs text-status-error">{previewThumbsError}</p>
+          ) : (
+            <p id="share-preview-thumbnails-help" className="text-xs text-text-tertiary">
+              {t('sharePreviewThumbsHint')}
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <h3 className="text-sm font-semibold text-text-primary">{t('sectionSignIn')}</h3>
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <label htmlFor="default-login-mode" className="text-sm font-medium text-text-secondary">

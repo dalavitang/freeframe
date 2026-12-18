@@ -1297,7 +1297,10 @@
     "compressionSmallest": "最小文件",
     "sectionFileTypes": "文件类型",
     "allowNonMediaLabel": "允许非媒体文件类型",
-    "allowNonMediaHint": "允许用户上传任意文件，例如 ZIP 压缩包、PDF 或项目文件。只有图像、音频和视频会被转码并生成预览。其他文件将按原样存储，用户下载后打开。关闭此选项后，已上传的文件会保留。"
+    "allowNonMediaHint": "允许用户上传任意文件，例如 ZIP 压缩包、PDF 或项目文件。只有图像、音频和视频会被转码并生成预览。其他文件将按原样存储，用户下载后打开。关闭此选项后，已上传的文件会保留。",
+    "sectionLinkPreviews": "链接预览",
+    "sharePreviewThumbsLabel": "在链接预览中显示素材缩略图",
+    "sharePreviewThumbsHint": "当视频或图片的分享链接粘贴到聊天应用或社交媒体时，其预览会显示该素材的缩略图。应用会获取该图片并可能保留副本。关闭此选项，或对于文件夹或项目链接，预览会显示项目徽标。带密码或需要登录的链接不会显示任何图片。"
   },
   "brandingTab": {
     "identity": "身份标识",

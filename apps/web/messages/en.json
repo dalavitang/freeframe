@@ -1297,7 +1297,10 @@
     "compressionSmallest": "Smallest files",
     "sectionFileTypes": "File types",
     "allowNonMediaLabel": "Allow non-media file types",
-    "allowNonMediaHint": "Lets people upload any file, such as a ZIP archive, a PDF or a project file. Only images, audio and video are transcoded and get a preview. Every other file is stored as uploaded, and people download it to open it. Files already uploaded stay when this is turned off."
+    "allowNonMediaHint": "Lets people upload any file, such as a ZIP archive, a PDF or a project file. Only images, audio and video are transcoded and get a preview. Every other file is stored as uploaded, and people download it to open it. Files already uploaded stay when this is turned off.",
+    "sectionLinkPreviews": "Link previews",
+    "sharePreviewThumbsLabel": "Show the asset's thumbnail in link previews",
+    "sharePreviewThumbsHint": "When a share link to a video or image is pasted into a chat app or on social media, its preview shows that asset's thumbnail. The app fetches the picture and may keep a copy. Turned off, or for a folder or project link, the preview shows the project logo. Links with a password or a sign-in never show either."
   },
   "brandingTab": {
     "identity": "Identity",
