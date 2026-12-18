@@ -1,5 +1,8 @@
 # Stage 1: Install dependencies
 FROM node:24-alpine AS deps
+ARG NPM_REGISTRY=https://mirrors.cernet.edu.cn/npm/
+ENV npm_config_registry=$NPM_REGISTRY \
+    COREPACK_NPM_REGISTRY=$NPM_REGISTRY
 RUN corepack enable && corepack prepare pnpm@10.15.0 --activate
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
@@ -7,6 +10,9 @@ RUN pnpm install --frozen-lockfile
 
 # Stage 2: Build the application
 FROM node:24-alpine AS builder
+ARG NPM_REGISTRY=https://mirrors.cernet.edu.cn/npm/
+ENV npm_config_registry=$NPM_REGISTRY \
+    COREPACK_NPM_REGISTRY=$NPM_REGISTRY
 RUN corepack enable && corepack prepare pnpm@10.15.0 --activate
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
